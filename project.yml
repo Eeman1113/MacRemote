@@ -2,7 +2,7 @@ name: MacRemote
 options:
   bundleIdPrefix: com.eeman1113.macremote
   deploymentTarget:
-    iOS: "26.0"
+    iOS: "26.1"
     macOS: "26.0"
   createIntermediateGroups: true
   developmentLanguage: en
