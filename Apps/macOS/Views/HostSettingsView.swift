@@ -1,0 +1,111 @@
+import AppKit
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// Settings window: launch-at-login and the list of apps the iPhone may open.
+struct HostSettingsView: View {
+    @Environment(HostController.self) private var host
+
+    var body: some View {
+        TabView {
+            Tab("General", systemImage: "gearshape") { GeneralSettings() }
+            Tab("Apps", systemImage: "square.grid.2x2") { AppAllowlistSettings() }
+        }
+        .frame(width: 480, height: 420)
+    }
+}
+
+private struct GeneralSettings: View {
+    @Environment(HostController.self) private var host
+
+    var body: some View {
+        @Bindable var host = host
+        Form {
+            Section {
+                Toggle("Open at Login", isOn: Binding(get: { host.launchAtLogin }, set: { host.launchAtLogin = $0 }))
+                Toggle("Allow New iPhones to Pair", isOn: $host.allowPairing)
+            }
+            Section("Permissions") {
+                LabeledContent("Accessibility") {
+                    if host.canPostEvents {
+                        Label("Allowed", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                    } else {
+                        Button("Allow…") { host.requestAccessibility() }
+                    }
+                }
+                Text("Needed for media keys, trackpad, keyboard, lock and brightness. Track info for Music and Spotify asks for Automation access the first time it’s used.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Section("Privacy") {
+                Text("Everything stays on your local network. Pairing uses a code you confirm on both devices, and every session is end-to-end encrypted.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+private struct AppAllowlistSettings: View {
+    @Environment(HostController.self) private var host
+    @State private var selection: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Your iPhone can open these apps. It can also switch to any app that’s already running.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+
+            List(selection: $selection) {
+                ForEach(host.apps.allowlist, id: \.self) { bundleID in
+                    AllowlistRow(bundleID: bundleID).tag(bundleID)
+                }
+            }
+            .listStyle(.inset(alternatesRowBackgrounds: true))
+
+            HStack {
+                Button("Add App…", systemImage: "plus", action: addApp)
+                Button("Remove", systemImage: "minus") {
+                    if let selection { host.apps.disallow(selection) }
+                    selection = nil
+                }
+                .disabled(selection == nil)
+                Spacer()
+            }
+            .buttonStyle(.glass)
+        }
+        .padding()
+    }
+
+    private func addApp() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.application]
+        panel.directoryURL = URL(fileURLWithPath: "/Applications")
+        panel.allowsMultipleSelection = true
+        panel.prompt = "Allow"
+        guard panel.runModal() == .OK else { return }
+        for url in panel.urls {
+            if let id = Bundle(url: url)?.bundleIdentifier { host.apps.allow(id) }
+        }
+    }
+}
+
+private struct AllowlistRow: View {
+    let bundleID: String
+
+    var body: some View {
+        let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)
+        HStack {
+            if let url {
+                Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
+                    .resizable()
+                    .frame(width: 24, height: 24)
+                Text(MacApplicationEngine.displayName(at: url))
+            } else {
+                Image(systemName: "questionmark.app.dashed").frame(width: 24, height: 24)
+                Text(bundleID).foregroundStyle(.secondary)
+            }
+        }
+    }
+}
