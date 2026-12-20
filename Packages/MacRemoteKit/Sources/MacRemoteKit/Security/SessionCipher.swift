@@ -28,7 +28,7 @@ public struct SessionCipher: Sendable {
         guard sendCounter < .max else { throw CipherError.counterExhausted }
         let box = try ChaChaPoly.seal(plaintext, using: sendKey, nonce: Self.nonce(sendCounter))
         sendCounter += 1
-        return box.ciphertext + box.tag
+        return Data(box.ciphertext) + Data(box.tag)
     }
 
     public mutating func open(_ frame: Data) throws -> Data {
@@ -36,8 +36,8 @@ public struct SessionCipher: Sendable {
         guard receiveCounter < .max else { throw CipherError.counterExhausted }
         do {
             let box = try ChaChaPoly.SealedBox(nonce: Self.nonce(receiveCounter),
-                                               ciphertext: frame.dropLast(Self.tagLength),
-                                               tag: frame.suffix(Self.tagLength))
+                                               ciphertext: Data(frame.dropLast(Self.tagLength)),
+                                               tag: Data(frame.suffix(Self.tagLength)))
             let plaintext = try ChaChaPoly.open(box, using: receiveKey)
             receiveCounter += 1
             return plaintext

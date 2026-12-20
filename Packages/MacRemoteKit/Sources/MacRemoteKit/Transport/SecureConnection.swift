@@ -29,7 +29,7 @@ public final class SecureConnection {
     }
 
     /// TCP parameters used by both sides. Peer-to-peer lets the devices talk over AWDL without shared Wi-Fi.
-    public static func parameters() -> NWParameters {
+    public nonisolated static func parameters() -> NWParameters {
         let tcp = NWProtocolTCP.Options()
         tcp.noDelay = true
         tcp.enableKeepalive = true
