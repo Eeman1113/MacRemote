@@ -1,0 +1,462 @@
+import MacRemoteKit
+import Network
+import os
+import UIKit
+
+/// Discovers Macs, pairs, keeps one authenticated session alive and exposes the Mac's state to the UI.
+@MainActor
+@Observable
+final class RemoteClient {
+    enum Phase: Equatable {
+        case idle
+        case connecting(hostID: UUID, isReconnect: Bool)
+        /// Pairing: both screens show `code`; `confirmed` once the user tapped “Codes Match”.
+        case pairing(hostID: UUID, hostName: String, code: String?, confirmed: Bool)
+        case connected(hostID: UUID)
+        case failed(hostID: UUID?, message: String)
+    }
+
+    enum Availability: Equatable {
+        case connected, connecting, available, offline
+    }
+
+    /// A row in the device picker.
+    struct HostEntry: Identifiable, Equatable {
+        var id: UUID
+        var name: String
+        var isTrusted: Bool
+        var availability: Availability
+    }
+
+    // MARK: Observable state
+
+    private(set) var phase = Phase.idle
+    private(set) var hostState: HostState?
+    private(set) var apps: [AppInfo] = []
+    private(set) var artwork: (id: String, image: UIImage)?
+    private(set) var trusted: [PairedPeer] = []
+    private(set) var discovered: [UUID: (name: String, endpoint: NWEndpoint)] = [:]
+    private(set) var browserError: String?
+    /// Short-lived error banner from a failed command.
+    private(set) var notice: String?
+
+    var deviceName: String {
+        didSet { UserDefaults.standard.set(deviceName, forKey: "deviceName") }
+    }
+
+    var isConnected: Bool {
+        if case .connected = phase { true } else { false }
+    }
+
+    var connectedHostID: UUID? {
+        if case .connected(let id) = phase { id } else { nil }
+    }
+
+    var connectedHostName: String? {
+        hostState?.hostName ?? connectedHostID.flatMap { id in trusted.first { $0.id == id }?.name }
+    }
+
+    var hosts: [HostEntry] {
+        let trustedIDs = Set(trusted.map(\.id))
+        let mine = trusted.map { peer in
+            HostEntry(id: peer.id, name: discovered[peer.id]?.name ?? peer.name, isTrusted: true, availability: availability(of: peer.id))
+        }
+        let nearby = discovered
+            .filter { !trustedIDs.contains($0.key) }
+            .map { HostEntry(id: $0.key, name: $0.value.name, isTrusted: false, availability: availability(of: $0.key)) }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        return mine + nearby
+    }
+
+    // MARK: Private
+
+    private let deviceID: UUID
+    private let trustStore = KeychainTrustStore(service: "com.eeman1113.macremote.trusted-macs")
+    private var browser: NWBrowser?
+    private var connection: SecureConnection?
+    private var handshake: ClientHandshake?
+    private var activeHostID: UUID?
+    private var userClosed = false
+    private var reconnectAttempt = 0
+    private var reconnectTask: Task<Void, Never>?
+    private var heartbeatTask: Task<Void, Never>?
+    private var connectTimeout: Task<Void, Never>?
+    private var noticeTask: Task<Void, Never>?
+    private var lastHeard = Date()
+    private var pingCounter: UInt64 = 0
+    private var pendingCommands: [UUID: String] = [:]
+    private var isActive = true
+    private static let log = Logger(subsystem: "com.eeman1113.macremote", category: "Client")
+
+    private var lastHostID: UUID? {
+        get { UserDefaults.standard.string(forKey: "lastHostID").flatMap(UUID.init(uuidString:)) }
+        set { UserDefaults.standard.set(newValue?.uuidString, forKey: "lastHostID") }
+    }
+
+    init() {
+        let defaults = UserDefaults.standard
+        if let saved = defaults.string(forKey: "deviceID").flatMap(UUID.init(uuidString:)) {
+            deviceID = saved
+        } else {
+            deviceID = UUID()
+            defaults.set(deviceID.uuidString, forKey: "deviceID")
+        }
+        deviceName = defaults.string(forKey: "deviceName") ?? UIDevice.current.name
+        trusted = trustStore.all()
+    }
+
+    private func availability(of id: UUID) -> Availability {
+        switch phase {
+        case .connected(id): .connected
+        case .connecting(id, _), .pairing(id, _, _, _): .connecting
+        default: discovered[id] == nil ? .offline : .available
+        }
+    }
+
+    // MARK: Lifecycle
+
+    func sceneBecameActive() {
+        isActive = true
+        startBrowsing()
+        autoConnectIfPossible()
+    }
+
+    func sceneEnteredBackground() {
+        isActive = false
+        reconnectTask?.cancel()
+        // Keep a pairing in progress; otherwise drop the socket and reconnect on return.
+        if case .pairing = phase { return }
+        if connection != nil {
+            closeConnection()
+            phase = .idle
+        }
+    }
+
+    // MARK: Discovery
+
+    func startBrowsing() {
+        guard browser == nil else { return }
+        let browser = NWBrowser(for: .bonjourWithTXTRecord(type: ProtocolInfo.bonjourServiceType, domain: nil),
+                                using: SecureConnection.parameters())
+        browser.browseResultsChangedHandler = { [weak self] results, _ in
+            MainActor.assumeIsolated { self?.update(results) }
+        }
+        browser.stateUpdateHandler = { [weak self] state in
+            MainActor.assumeIsolated { self?.browserChanged(state) }
+        }
+        browser.start(queue: .main)
+        self.browser = browser
+    }
+
+    private func browserChanged(_ state: NWBrowser.State) {
+        switch state {
+        case .ready:
+            browserError = nil
+        case .waiting(let error), .failed(let error):
+            if case .dns(let code) = error, code == -65570 /* kDNSServiceErr_PolicyDenied */ {
+                browserError = "Allow Local Network access for MacRemote in Settings › Privacy & Security › Local Network."
+            } else {
+                browserError = error.localizedDescription
+            }
+            if case .failed = state {
+                browser?.cancel()
+                browser = nil
+                Task { [weak self] in
+                    try? await Task.sleep(for: .seconds(2))
+                    self?.startBrowsing()
+                }
+            }
+        default:
+            break
+        }
+    }
+
+    private func update(_ results: Set<NWBrowser.Result>) {
+        var found: [UUID: (name: String, endpoint: NWEndpoint)] = [:]
+        for result in results {
+            guard case .bonjour(let txt) = result.metadata,
+                  let id = txt[ProtocolInfo.txtHostIDKey].flatMap(UUID.init(uuidString:)),
+                  case .service(let name, _, _, _) = result.endpoint else { continue }
+            found[id] = (name, result.endpoint)
+        }
+        discovered = found
+        autoConnectIfPossible()
+    }
+
+    private func autoConnectIfPossible() {
+        guard isActive, connection == nil, reconnectTask == nil else { return }
+        switch phase {
+        case .idle, .failed(nil, _): break
+        default: return
+        }
+        // Prefer the last Mac; otherwise the only trusted Mac nearby.
+        let nearbyTrusted = trusted.filter { discovered[$0.id] != nil }
+        if let last = lastHostID, nearbyTrusted.contains(where: { $0.id == last }) {
+            connect(to: last)
+        } else if nearbyTrusted.count == 1, lastHostID == nil {
+            connect(to: nearbyTrusted[0].id)
+        }
+    }
+
+    // MARK: Connecting
+
+    func connect(to hostID: UUID, isReconnect: Bool = false) {
+        guard let endpoint = discovered[hostID]?.endpoint else {
+            phase = .failed(hostID: hostID, message: "That Mac isn’t nearby. Make sure MacRemote Host is running on it.")
+            return
+        }
+        closeConnection()
+        userClosed = false
+        activeHostID = hostID
+
+        let mode: ClientHandshake.Mode
+        if let peer = trusted.first(where: { $0.id == hostID }) {
+            mode = .authenticate(peer)
+            phase = .connecting(hostID: hostID, isReconnect: isReconnect)
+        } else {
+            mode = .pair
+            phase = .pairing(hostID: hostID, hostName: discovered[hostID]?.name ?? "Mac", code: nil, confirmed: false)
+        }
+
+        handshake = ClientHandshake(deviceID: deviceID, deviceName: deviceName, mode: mode)
+        let connection = SecureConnection(connection: NWConnection(to: endpoint, using: SecureConnection.parameters()))
+        connection.onReady = { [weak self, weak connection] in
+            guard let self, let connection, var handshake = self.handshake else { return }
+            connection.sendHandshake(handshake.start())
+            self.handshake = handshake
+        }
+        connection.onHandshake = { [weak self] message in self?.receive(message) }
+        connection.onMessage = { [weak self] message in self?.receive(message) }
+        connection.onClose = { [weak self, weak connection] reason in
+            guard let self, let connection, connection === self.connection else { return }
+            self.connectionClosed(reason)
+        }
+        self.connection = connection
+        connection.start()
+
+        connectTimeout?.cancel()
+        connectTimeout = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(10))
+            guard let self, !Task.isCancelled else { return }
+            switch self.phase {
+            case .connecting, .pairing(_, _, nil, _):
+                self.fail("Couldn’t reach the Mac. Check that both devices are on the same network.")
+            default: break
+            }
+        }
+    }
+
+    /// The user verified the code matches the one on the Mac.
+    func confirmPairingCode() {
+        guard case .pairing(let id, let name, let code?, false) = phase, var handshake else { return }
+        let actions = handshake.confirmCode()
+        self.handshake = handshake
+        phase = .pairing(hostID: id, hostName: name, code: code, confirmed: true)
+        perform(actions)
+    }
+
+    /// Cancel a pairing or connection attempt, or disconnect.
+    func disconnect() {
+        reconnectTask?.cancel()
+        reconnectTask = nil
+        if isConnected { connection?.send(.goodbye(reason: "Disconnected from iPhone.")) }
+        userClosed = true
+        closeConnection()
+        phase = .idle
+    }
+
+    func dismissFailure() {
+        if case .failed = phase { phase = .idle }
+    }
+
+    func forget(_ hostID: UUID) {
+        if activeHostID == hostID { disconnect() }
+        try? trustStore.remove(id: hostID)
+        trusted = trustStore.all()
+        if lastHostID == hostID { lastHostID = nil }
+    }
+
+    // MARK: Handshake
+
+    private func receive(_ message: HandshakeMessage) {
+        guard var handshake else { return }
+        let actions = handshake.receive(message)
+        self.handshake = handshake
+        perform(actions)
+    }
+
+    private func perform(_ actions: [ClientHandshake.Action]) {
+        for action in actions {
+            switch action {
+            case .send(let message):
+                connection?.sendHandshake(message)
+            case .showCode(let code, let hostName):
+                connectTimeout?.cancel()
+                if case .pairing(let id, _, _, let confirmed) = phase {
+                    phase = .pairing(hostID: id, hostName: hostName, code: code, confirmed: confirmed)
+                }
+                UINotificationFeedbackGenerator().notificationOccurred(.warning)
+            case .paired(let peer):
+                do {
+                    try trustStore.save(peer)
+                } catch {
+                    Self.log.error("Saving pairing failed: \(String(describing: error), privacy: .public)")
+                }
+                trusted = trustStore.all()
+            case .established(let host, _, let cipher):
+                connection?.upgrade(with: cipher)
+                established(host)
+            case .failed(let failure):
+                if failure.reason == .unknownDevice, let id = activeHostID {
+                    // The Mac revoked us; the stored key is useless now.
+                    try? trustStore.remove(id: id)
+                    trusted = trustStore.all()
+                }
+                fail(failure.message)
+            }
+        }
+    }
+
+    private func established(_ host: PairedPeer) {
+        connectTimeout?.cancel()
+        reconnectAttempt = 0
+        lastHostID = host.id
+        lastHeard = Date()
+        phase = .connected(hostID: host.id)
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        startHeartbeat()
+    }
+
+    // MARK: Session traffic
+
+    private func receive(_ message: WireMessage) {
+        lastHeard = Date()
+        switch message {
+        case .state(let state):
+            hostState = state
+            if state.nowPlaying?.artworkID == nil { artwork = nil }
+        case .apps(let apps):
+            self.apps = apps
+        case .artwork(let artwork):
+            if let image = UIImage(data: artwork.jpeg) { self.artwork = (artwork.id, image) }
+        case .response(let response):
+            let command = pendingCommands.removeValue(forKey: response.id)
+            if let error = response.error {
+                Self.log.info("\(command ?? "?", privacy: .public) failed: \(error.message, privacy: .public)")
+                show(notice: error.message)
+            }
+        case .goodbye(let reason):
+            userClosed = true
+            closeConnection()
+            phase = .failed(hostID: activeHostID, message: reason)
+        case .pong, .ping, .command:
+            break
+        }
+    }
+
+    /// Sends a command to the connected Mac. High-frequency commands are fire-and-forget.
+    func send(_ command: RemoteCommand) {
+        guard isConnected, let connection else { return }
+        let envelope = CommandEnvelope(command: command)
+        if envelope.wantsResponse {
+            if pendingCommands.count > 64 { pendingCommands.removeAll() }
+            pendingCommands[envelope.id] = command.type
+        }
+        connection.send(.command(envelope))
+    }
+
+    func show(notice: String) {
+        self.notice = notice
+        noticeTask?.cancel()
+        noticeTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(4))
+            guard !Task.isCancelled else { return }
+            self?.notice = nil
+        }
+    }
+
+    private func startHeartbeat() {
+        heartbeatTask?.cancel()
+        heartbeatTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(5))
+                guard let self, !Task.isCancelled, self.isConnected else { return }
+                if Date().timeIntervalSince(self.lastHeard) > 15 {
+                    self.connection?.close(.failed("Timed out"))
+                    return
+                }
+                self.pingCounter += 1
+                self.connection?.send(.ping(self.pingCounter))
+            }
+        }
+    }
+
+    // MARK: Teardown and reconnect
+
+    private func connectionClosed(_ reason: SecureConnection.CloseReason) {
+        let wasConnected = isConnected
+        let hostID = activeHostID
+        closeConnection()
+        guard !userClosed else { return }
+
+        if case .pairing = phase {
+            phase = .failed(hostID: hostID, message: "Pairing was cancelled on the Mac.")
+        } else if case .failed = phase {
+            return
+        } else if let hostID, wasConnected || reconnectAttempt > 0 || isReconnecting {
+            scheduleReconnect(to: hostID)
+        } else {
+            phase = .failed(hostID: hostID, message: "Couldn’t connect to the Mac.")
+        }
+    }
+
+    private var isReconnecting: Bool {
+        if case .connecting(_, true) = phase { true } else { false }
+    }
+
+    private func scheduleReconnect(to hostID: UUID) {
+        guard isActive else {
+            phase = .idle
+            return
+        }
+        guard reconnectAttempt < 6 else {
+            reconnectAttempt = 0
+            phase = .failed(hostID: hostID, message: "Lost connection to the Mac.")
+            return
+        }
+        let delay = min(8, 0.5 * pow(2, Double(reconnectAttempt)))
+        reconnectAttempt += 1
+        phase = .connecting(hostID: hostID, isReconnect: true)
+        reconnectTask?.cancel()
+        reconnectTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(delay))
+            guard let self, !Task.isCancelled else { return }
+            self.reconnectTask = nil
+            if self.discovered[hostID] != nil {
+                self.connect(to: hostID, isReconnect: true)
+            } else {
+                self.scheduleReconnect(to: hostID)
+            }
+        }
+    }
+
+    private func fail(_ message: String) {
+        let hostID = activeHostID
+        userClosed = true
+        closeConnection()
+        phase = .failed(hostID: hostID, message: message)
+    }
+
+    private func closeConnection() {
+        connectTimeout?.cancel()
+        heartbeatTask?.cancel()
+        let connection = self.connection
+        self.connection = nil
+        handshake = nil
+        connection?.close()
+        hostState = nil
+        apps = []
+        artwork = nil
+        pendingCommands.removeAll()
+    }
+}
