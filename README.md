@@ -14,7 +14,7 @@ It doesn't use the cloud, an account or a subscription. Control traffic stays on
 2. Open it and drag **MacRemote Host** into **Applications**.
 3. The app is ad-hoc signed and not notarized. On first launch, right-click it, choose **Open**, then click **Open** again. If macOS still blocks it, go to System Settings › Privacy & Security and click **Open Anyway**.
 4. A remote icon appears in the menu bar. Click it and choose **Open Accessibility Settings**, then enable MacRemote Host. Media keys, the trackpad, the keyboard and lock all need this permission.
-5. The first time track info is read, macOS asks for Automation access to Music and Spotify. Allow it.
+5. The first time track info is read, macOS asks for Automation access to Music, Spotify, Safari or Chrome. Allow it. For YouTube, enable JavaScript from Apple Events in the browser (Safari: Develop menu; Chrome: View › Developer).
 
 ## 2. Build and install the iPhone app (free Apple ID works)
 Apple doesn't allow sideloading an iOS app without signing, so you build it yourself with Xcode:
@@ -54,7 +54,7 @@ Open `MacRemote.xcodeproj`, choose the **MacRemoteHost** scheme, then **My Mac**
 - **What the host accepts:** it validates every command, checks key codes against an allowlist, and launches only apps on an allowlist. It never runs shell commands from the phone. Command IDs are de-duplicated.
 
 ## Known limitations
-- Now-playing info and seeking work with **Music** and **Spotify**. Play/pause/next use system media keys, so they work with any player.
+- Now-playing info and seeking work with **Music**, **Spotify**, and YouTube in **Safari** or **Chrome**. Browser playback metadata requires Automation access and JavaScript from Apple Events enabled. Play/pause/next use system media keys, so they work with any player.
 - Brightness uses the hardware brightness keys. It's best-effort and usually doesn't work on external displays.
 - **Not built yet:** Bluetooth LE fallback, and same-Apple-Account discovery through CloudKit. CloudKit needs a paid developer team. `AccountDeviceRegistry` is the seam for it.
 

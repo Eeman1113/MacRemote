@@ -15,9 +15,8 @@ struct MenuContentView: View {
                 PermissionCard { host.requestAccessibility() }
             }
 
-            if !host.nowPlaying.deniedPlayers.isEmpty {
-                NoticeCard(symbol: "music.note", tint: .orange,
-                           text: "Allow MacRemote Host to control \(host.nowPlaying.deniedPlayers.sorted().formatted(.list(type: .and))) in System Settings › Privacy & Security › Automation to show track info.")
+            if let hint = host.nowPlaying.hint {
+                NoticeCard(symbol: "play.rectangle", tint: .orange, text: hint)
             }
 
             section("Connected") {

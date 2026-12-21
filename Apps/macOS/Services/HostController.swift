@@ -226,7 +226,7 @@ final class HostController {
         let audio = audio.snapshot
         return HostState(hostName: hostName, volume: audio.volume, isMuted: audio.isMuted, nowPlaying: nowPlaying.nowPlaying,
                          frontmostBundleID: NSWorkspace.shared.frontmostApplication?.bundleIdentifier,
-                         permissions: HostPermissions(canPostEvents: canPostEvents))
+                         permissions: HostPermissions(canPostEvents: canPostEvents), playerHint: nowPlaying.hint)
     }
 
     private var lastArtworkID: String?

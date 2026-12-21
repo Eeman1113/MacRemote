@@ -67,6 +67,16 @@ private struct NowPlayingScreen: View {
             }
             .padding(.horizontal, 28)
 
+            if let hint = client.hostState?.playerHint, track == nil || track?.appName == "Spotify" || track?.appName == "Music" {
+                Label(hint, systemImage: "play.rectangle")
+                    .font(.footnote)
+                    .padding(14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .glassEffect(.regular.tint(.orange.opacity(0.15)), in: .rect(cornerRadius: 20))
+                    .padding(.horizontal, 20)
+                    .padding(.top, 16)
+            }
+
             if client.hostState?.permissions.canPostEvents == false {
                 PermissionHint()
                     .padding(.horizontal, 20)

@@ -41,7 +41,7 @@
 /* Begin PBXFileReference section */
 		08B81188E463A92A4150E466 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		0B1BF1760CB2E06BA2004B96 /* RemoteSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteSettings.swift; sourceTree = "<group>"; };
-		127B55D1FDE02A777802AC55 /* MacRemote.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = MacRemote.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		127B55D1FDE02A777802AC55 /* MacRemote.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MacRemote.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		1590F080AD5C961721F504D5 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		1DBE4ACFB9D9C65EF481DF0B /* MacSystemEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSystemEngine.swift; sourceTree = "<group>"; };
 		2279A5D9B1E461AAB670D408 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -65,7 +65,7 @@
 		C5253DB263B25FFEDCE95E07 /* KeyboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardView.swift; sourceTree = "<group>"; };
 		D79D9A43C0F61B1534550225 /* MacRemoteKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = MacRemoteKit; path = Packages/MacRemoteKit; sourceTree = SOURCE_ROOT; };
 		D9A4C8ADC97FF9CDBF977D58 /* ScriptRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScriptRunner.swift; sourceTree = "<group>"; };
-		DF365C105BCAB868DF414240 /* MacRemoteHost.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MacRemoteHost.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		DF365C105BCAB868DF414240 /* MacRemote Host.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "MacRemote Host.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		E6E3D9D439B6C24CDEC2274E /* HostSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostSession.swift; sourceTree = "<group>"; };
 		E7ADD8C77FCDE9E0B8A69349 /* DevicesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DevicesView.swift; sourceTree = "<group>"; };
 		E9D4CB76DA031DA99C494941 /* RemoteClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteClient.swift; sourceTree = "<group>"; };
@@ -164,7 +164,7 @@
 			isa = PBXGroup;
 			children = (
 				127B55D1FDE02A777802AC55 /* MacRemote.app */,
-				DF365C105BCAB868DF414240 /* MacRemoteHost.app */,
+				DF365C105BCAB868DF414240 /* MacRemote Host.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -277,7 +277,7 @@
 				AB18346156A9F64FEB0B1B02 /* MacRemoteKit */,
 			);
 			productName = MacRemoteHost;
-			productReference = DF365C105BCAB868DF414240 /* MacRemoteHost.app */;
+			productReference = DF365C105BCAB868DF414240 /* MacRemote Host.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -290,11 +290,9 @@
 				LastUpgradeCheck = 1600;
 				TargetAttributes = {
 					2EABD9CD80E34DA4289431DB = {
-						DevelopmentTeam = "";
 						ProvisioningStyle = Automatic;
 					};
 					FBE0A5E18A0F773C7B24A367 = {
-						DevelopmentTeam = "";
 						ProvisioningStyle = Automatic;
 					};
 				};
@@ -390,6 +388,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DEVELOPMENT_TEAM = UQQFVJ4W9S;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Apps/iOS/Support/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = MacRemote;
@@ -488,6 +487,7 @@
 				CODE_SIGN_ENTITLEMENTS = Apps/macOS/Support/MacRemoteHost.entitlements;
 				CODE_SIGN_IDENTITY = "-";
 				COMBINE_HIDPI_IMAGES = YES;
+				DEVELOPMENT_TEAM = UQQFVJ4W9S;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Apps/macOS/Support/Info.plist;
@@ -514,6 +514,7 @@
 				CODE_SIGN_ENTITLEMENTS = Apps/macOS/Support/MacRemoteHost.entitlements;
 				CODE_SIGN_IDENTITY = "-";
 				COMBINE_HIDPI_IMAGES = YES;
+				DEVELOPMENT_TEAM = UQQFVJ4W9S;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Apps/macOS/Support/Info.plist;
@@ -602,6 +603,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DEVELOPMENT_TEAM = UQQFVJ4W9S;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Apps/iOS/Support/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = MacRemote;

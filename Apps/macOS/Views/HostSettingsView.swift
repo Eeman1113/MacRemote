@@ -33,7 +33,7 @@ private struct GeneralSettings: View {
                         Button("Allow…") { host.requestAccessibility() }
                     }
                 }
-                Text("Needed for media keys, trackpad, keyboard, lock and brightness. Track info for Music and Spotify asks for Automation access the first time it’s used.")
+                Text("Needed for media keys, trackpad, keyboard, lock and brightness. Track info asks for Automation access the first time Music, Spotify, Safari or Chrome is used. Safari and Chrome may also need JavaScript from Apple Events enabled.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

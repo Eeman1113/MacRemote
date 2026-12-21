@@ -10,6 +10,20 @@ final class NowPlayingMonitor {
     private(set) var artwork: Artwork?
     /// Players the user declined Automation access for (shown in the menu so they can fix it).
     private(set) var deniedPlayers: Set<String> = []
+    /// Browsers that block AppleScript from reading pages, so YouTube can't be shown.
+    private(set) var javaScriptBlockedBrowsers: Set<String> = []
+
+    /// A hint for the phone explaining why a running player isn't showing.
+    var hint: String? {
+        if let browser = javaScriptBlockedBrowsers.sorted().first {
+            let menu = browser == "Safari" ? "Develop › Developer Settings" : "View › Developer"
+            return "To show YouTube from \(browser), turn on \(menu) › Allow JavaScript from Apple Events on your Mac."
+        }
+        if let player = deniedPlayers.sorted().first {
+            return "Allow MacRemote Host to control \(player) in System Settings › Privacy & Security › Automation."
+        }
+        return nil
+    }
 
     var onChange: (() -> Void)?
 
@@ -53,7 +67,7 @@ final class NowPlayingMonitor {
 
     func perform(_ action: @escaping @Sendable (ScriptablePlayerAdapter) async throws -> Void) throws(RemoteError) {
         guard let adapter = activeAdapter ?? adapters.first(where: \.isRunning) else {
-            throw RemoteError(.unsupported, "No supported player (Music or Spotify) is open.")
+            throw RemoteError(.unsupported, "No supported player is open.")
         }
         Task { [weak self] in
             do {
@@ -79,10 +93,13 @@ final class NowPlayingMonitor {
             do {
                 snapshots[adapter.bundleID] = try await adapter.snapshot()
                 deniedPlayers.remove(adapter.appName)
+                javaScriptBlockedBrowsers.remove(adapter.appName)
                 if snapshots[adapter.bundleID]?.isPlaying == true { lastPlaying[adapter.bundleID] = Date() }
             } catch {
                 snapshots[adapter.bundleID] = nil
-                if (error as? ScriptRunner.ScriptError)?.isPermissionDenied == true { deniedPlayers.insert(adapter.appName) }
+                let scriptError = error as? ScriptRunner.ScriptError
+                if scriptError?.isPermissionDenied == true { deniedPlayers.insert(adapter.appName) }
+                if scriptError?.isBrowserJavaScriptDisabled == true { javaScriptBlockedBrowsers.insert(adapter.appName) }
             }
         }
 

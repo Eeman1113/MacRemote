@@ -1,7 +1,6 @@
 import MacRemoteKit
 
-/// Transport control. Media keys reach whatever app macOS considers "now playing" (Music, Spotify, browsers,
-/// VLC, …); when Accessibility isn't granted we fall back to the Music/Spotify AppleScript adapters.
+/// Media keys reach whatever app macOS considers "now playing"; without Accessibility, supported apps use AppleScript.
 @MainActor
 final class MacMediaEngine: MediaEngine {
     private let monitor: NowPlayingMonitor
@@ -24,7 +23,7 @@ final class MacMediaEngine: MediaEngine {
 
     func seek(to position: Double) throws(RemoteError) {
         guard monitor.activeAdapter != nil, monitor.nowPlaying?.canSeek == true else {
-            throw RemoteError(.unsupported, "Seeking works with Music and Spotify.")
+            throw RemoteError(.unsupported, "Seeking works with Music, Spotify and YouTube in Safari or Chrome.")
         }
         if let duration = monitor.nowPlaying?.duration, position > duration {
             throw RemoteError(.invalidCommand, "Position is past the end of the track.")
