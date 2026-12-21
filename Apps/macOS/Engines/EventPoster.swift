@@ -5,7 +5,9 @@ import MacRemoteKit
 /// Thin wrapper over CoreGraphics event posting. Every call checks the "post events" (Accessibility) permission.
 @MainActor
 enum EventPoster {
-    static var hasAccess: Bool { CGPreflightPostEventAccess() }
+    /// `CGPreflightPostEventAccess` can stay stale for the life of the process after the user grants access,
+    /// so the live Accessibility check counts too.
+    static var hasAccess: Bool { CGPreflightPostEventAccess() || AXIsProcessTrusted() }
 
     /// Shows the system prompt (once) and opens System Settings › Privacy & Security › Accessibility.
     static func requestAccess() {
