@@ -63,18 +63,19 @@ public final class KeychainTrustStore: TrustStore {
     }
 
     public func all() -> [PairedPeer] {
+        // The macOS file keychain rejects returning data for multiple items (errSecParam),
+        // so list the accounts first and then read each item.
         let (status, items): (OSStatus, [[String: Any]]) = withFallback {
             var query = baseQuery()
             query[kSecMatchLimit as String] = kSecMatchLimitAll
             query[kSecReturnAttributes as String] = true
-            query[kSecReturnData as String] = true
             var result: CFTypeRef?
             let status = SecItemCopyMatching(query as CFDictionary, &result)
             return (status, result as? [[String: Any]] ?? [])
         }
         guard status == errSecSuccess else { return [] }
         return items
-            .compactMap { ($0[kSecValueData as String] as? Data).flatMap { try? WireCoding.decode(PairedPeer.self, from: $0) } }
+            .compactMap { ($0[kSecAttrAccount as String] as? String).flatMap(UUID.init(uuidString:)).flatMap(peer(id:)) }
             .sorted { $0.pairedAt < $1.pairedAt }
     }
 
