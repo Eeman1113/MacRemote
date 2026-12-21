@@ -1,0 +1,24 @@
+<p>MacRemote turns your Android phone into a remote for your Mac: media controls, a full trackpad, a keyboard, and system and app controls. It is local-first: no cloud, no account and no subscription. Control traffic stays on your local network and is end-to-end encrypted.</p>
+
+<p><b>Requires the free MacRemote Host app on your Mac.</b> Download MacRemoteHost-x.y.z.dmg from the GitHub releases page (https://github.com/Eeman1113/MacRemote/releases). It runs on macOS 15 Sequoia or newer, on Intel and Apple Silicon Macs. The phone and the Mac must be on the same Wi-Fi network.</p>
+
+<p><b>Tabs</b></p>
+<ul>
+<li><b>Media:</b> play/pause, next and previous, with now-playing info and seeking for Music, Spotify, and YouTube in Safari or Chrome.</li>
+<li><b>Trackpad:</b> works like a MacBook trackpad. Tap to click, two-finger tap to right-click, two-finger scroll with momentum, pinch to zoom, swipe for Back/Forward, three-finger tap for Look Up, three or four fingers for Mission Control, App Exposé and switching Spaces, spread four fingers for Show Desktop, and touch-and-hold to drag.</li>
+<li><b>Keyboard:</b> type on your Mac from your phone.</li>
+<li><b>Controls:</b> volume, brightness, lock, sleep and launching apps.</li>
+<li><b>Macs:</b> find Macs nearby, pair, and manage settings and gestures.</li>
+</ul>
+
+<p><b>Pairing and security</b></p>
+<ul>
+<li>One-time pairing with a 6-digit code that you check on both screens.</li>
+<li>X25519 key agreement with commit-then-reveal, then ChaCha20-Poly1305 encrypted sessions with mutual authentication. Replayed or tampered messages close the session.</li>
+<li>The Mac validates every command, uses allowlists for keys and apps, and never runs shell commands from the phone.</li>
+<li>After pairing, the app reconnects automatically whenever you open it.</li>
+</ul>
+
+<p>The Mac app needs the macOS Accessibility permission to press media keys and move the pointer. Brightness control uses the hardware brightness keys and usually doesn't work on external displays.</p>
+
+<p>Open source under the MIT License. Source code, setup guide and troubleshooting: https://github.com/Eeman1113/MacRemote</p>

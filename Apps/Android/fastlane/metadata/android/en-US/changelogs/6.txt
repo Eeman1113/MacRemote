@@ -1,0 +1,1 @@
+MacBook-style trackpad gestures: pinch to zoom, two-finger swipe for Back/Forward, three-finger tap for Look Up, three or four fingers up/down/sideways for Mission Control, App Exposé and Spaces, and spread four fingers for Show Desktop. See Macs > Trackpad Gestures; Swipe Between Pages can be turned off there. Update MacRemote Host on the Mac to 0.3.3 too. Your pairing is kept.

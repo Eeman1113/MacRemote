@@ -1,14 +1,80 @@
+<div align="center">
+
+<img src="docs/assets/icon-256.png" width="112" height="112" alt="MacRemote app icon" />
+
 # MacRemote
 
-A local-first iPhone and Android remote for your Mac: media, trackpad, keyboard, system and app controls, with a Liquid Glass UI.
-It doesn't use the cloud, an account or a subscription. Control traffic stays on your local network and is end-to-end encrypted.
+### Remotely control your Mac from anywhere in your room.
 
-| Part | What it does |
-|---|---|
-| **MacRemote Host** (macOS 15+, Intel or Apple Silicon) | A menu-bar app. It advertises itself over Bonjour, approves pairings, and posts media, pointer and keyboard events. |
-| **MacRemote** (iOS 26.1+) | The remote. It has Media, Trackpad, Keyboard, Controls (volume, brightness, lock, sleep, apps) and Macs tabs. |
-| **MacRemote for Android** (Android 8+) | The same remote for Android phones, with the same tabs. It pairs with the same MacRemote Host; you don't change anything on the Mac. |
-| **MacRemoteKit** | A shared Swift package with the wire protocol, pairing and session crypto, framing and the command router. It has 38 tests. |
+Turn your **iPhone** or **Android** phone into a **trackpad with MacBook gestures**, a **keyboard** and a **media remote** for your Mac.<br />
+**Free and open source.** No account, no ads, no subscription, no cloud. It stays on your Wi-Fi.
+
+<br />
+
+<a href="https://github.com/Eeman1113/MacRemote/releases/latest/download/MacRemoteHost.dmg"><img src="https://img.shields.io/badge/Download_for_Mac-0A84FF?style=for-the-badge&logo=apple&logoColor=white" alt="Download MacRemote Host for Mac" height="36" /></a>
+&nbsp;
+<a href="https://github.com/Eeman1113/MacRemote/releases/latest/download/MacRemote.apk"><img src="https://img.shields.io/badge/Download_Android_APK-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Download MacRemote for Android (APK)" height="36" /></a>
+&nbsp;
+<a href="#part-b--put-the-app-on-your-iphone"><img src="https://img.shields.io/badge/Install_on_iPhone-1f1f1f?style=for-the-badge&logo=apple&logoColor=white" alt="Install MacRemote on iPhone" height="36" /></a>
+
+<br />
+
+[![Latest release](https://img.shields.io/github/v/release/Eeman1113/MacRemote?style=flat-square&label=release&color=0A84FF)](https://github.com/Eeman1113/MacRemote/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/Eeman1113/MacRemote/total?style=flat-square&color=0A84FF)](https://github.com/Eeman1113/MacRemote/releases)
+[![Stars](https://img.shields.io/github/stars/Eeman1113/MacRemote?style=flat-square&color=0A84FF)](https://github.com/Eeman1113/MacRemote/stargazers)
+[![macOS 15+](https://img.shields.io/badge/macOS-15%2B_Intel_%26_Apple_Silicon-1f1f1f?style=flat-square&logo=apple)](#what-you-need)
+[![iOS 26.1+](https://img.shields.io/badge/iOS-26.1%2B-1f1f1f?style=flat-square&logo=apple)](#part-b--put-the-app-on-your-iphone)
+[![Android 8+](https://img.shields.io/badge/Android-8%2B-1f1f1f?style=flat-square&logo=android)](#android)
+[![MIT License](https://img.shields.io/badge/license-MIT-1f1f1f?style=flat-square)](LICENSE)
+
+[Website](https://eeman1113.github.io/MacRemote/) · [Download](https://github.com/Eeman1113/MacRemote/releases/latest) · [Setup guide](#part-a--set-up-the-mac) · [Gestures](#trackpad-gestures) · [FAQ](#faq) · [Discussions](https://github.com/Eeman1113/MacRemote/discussions)
+
+<br />
+
+<img src="docs/assets/hero.jpg" width="900" alt="MacRemote on iPhone: Controls, Keyboard, Media (now playing with artwork), Trackpad and Macs tabs, controlling a MacBook Pro over Wi-Fi" />
+
+</div>
+
+<br />
+
+Lying in bed with a movie on your MacBook? Laptop plugged into the TV across the room? Giving a talk from your Mac? MacRemote puts your Mac's trackpad, keyboard and play button on the phone in your hand.
+
+## Features
+
+- 🖐 **Trackpad with real MacBook gestures:** tap to click, two-finger right-click and scroll with momentum, pinch to zoom, swipe between pages, three-finger Mission Control, App Exposé and switching Spaces, Look Up, and drag. [All gestures](#trackpad-gestures)
+- 🎵 **Media remote with now playing:** title, artwork and a seek bar for **Spotify**, **Apple Music** and **YouTube** in Safari or Chrome. Play/pause/next work with any app.
+- ⌨️ **Keyboard:** type straight into the Mac's focused app, with ⌘ ⌥ ⌃ ⇧, arrows and one-tap shortcuts (copy, paste, undo, Spotlight, switch app).
+- 🔊 **Controls:** volume, mute, brightness, lock, sleep, display off, and launch or switch apps.
+- 📱 **iPhone and Android:** both pair with the same free Mac menu-bar app. Use several phones or several Macs.
+- 🔒 **Private by design:** local Wi-Fi only (Bonjour), pairing with a 6-digit code, end-to-end encryption (X25519 + ChaCha20-Poly1305). No account, no server, no analytics.
+- 🔁 **Reconnects by itself** whenever you open the app.
+- 💻 **Any Mac on macOS 15 Sequoia or newer**, Intel or Apple Silicon, with Liquid Glass on macOS 26.
+
+## Quick start
+1. **Mac:** download [`MacRemoteHost.dmg`](https://github.com/Eeman1113/MacRemote/releases/latest/download/MacRemoteHost.dmg), drag it to Applications, right-click › **Open**, and allow **Accessibility** ([details](#part-a--set-up-the-mac)).
+2. **Phone:** on **Android**, install [`MacRemote.apk`](https://github.com/Eeman1113/MacRemote/releases/latest/download/MacRemote.apk) ([details](#android)). On **iPhone**, build it free with Xcode ([details](#part-b--put-the-app-on-your-iphone)) or sideload [`MacRemote.ipa`](https://github.com/Eeman1113/MacRemote/releases/latest/download/MacRemote.ipa).
+3. **Pair:** open the app, tap your Mac, and check the 6-digit code matches on both screens. That's it. From then on it connects automatically.
+
+## Screenshots
+| Media | Trackpad | Keyboard | Controls | Macs |
+|:---:|:---:|:---:|:---:|:---:|
+| <img src="docs/assets/screenshots/media.jpg" width="160" alt="Media tab: now playing with artwork, seek bar, play/pause and volume" /> | <img src="docs/assets/screenshots/trackpad.jpg" width="160" alt="Trackpad tab with MacBook gesture hints and left/right click buttons" /> | <img src="docs/assets/screenshots/keyboard.jpg" width="160" alt="Keyboard tab with modifier keys, arrows and shortcuts" /> | <img src="docs/assets/screenshots/controls.jpg" width="160" alt="Controls tab: volume, brightness, lock, sleep and app launcher" /> | <img src="docs/assets/screenshots/macs.jpg" width="160" alt="Macs tab: paired Mac, nearby Macs and trackpad settings" /> |
+
+## How it compares
+Prices are at the time of writing and may change.
+
+| | **MacRemote** | Remote Mouse | Unified Remote | KDE Connect |
+|---|---|---|---|---|
+| Price | **Free, everything included** | Free with ads; Pro is a subscription | Free tier; Full version is paid | Free |
+| Open source | **Yes (MIT)** | No | No | Yes |
+| Ads | **None** | In the free version | None | None |
+| iPhone and Android | **Yes** | Yes | Yes | Yes |
+| Built for macOS | **Yes, a native menu-bar app** | Cross-platform | Windows first | Linux first |
+| Account or cloud | **None** | None | None | None |
+
+MacRemote's focus is the Mac: MacBook trackpad gestures (Mission Control, App Exposé, Spaces, pinch zoom), now playing with artwork for Spotify, Music and YouTube, and pairing with a 6-digit code over an end-to-end encrypted connection.
+
+---
 
 ## What you need
 - A Mac running **macOS 15 (Sequoia) or newer**, Intel or Apple Silicon. On macOS 15 it uses standard macOS styling; the Liquid Glass look needs macOS 26.
@@ -145,10 +211,43 @@ The Android app does everything the iPhone app does, and it works with the same 
 
 The phone and the Mac must be on the same Wi-Fi network. Unlike the iPhone build, the APK doesn't expire after 7 days.
 
+**Get updates automatically:** add MacRemote to [Obtainium](https://github.com/ImranR98/Obtainium) with [this link](http://apps.obtainium.imranr.dev/redirect.html?r=obtainium://add/https://github.com/Eeman1113/MacRemote). It installs each new APK from GitHub Releases.
+
 **Build it yourself:** you need JDK 17 and the Android SDK (API 36). Run `cd Apps/Android && ./gradlew assembleRelease`.
 Without a `keystore.properties` file, the release build is signed with your debug key.
 The protocol code lives in `app/src/main/java/com/eeman1113/macremote/protocol` and mirrors `Packages/MacRemoteKit` byte for byte.
 `InteropTest` pairs with the Swift `ServerHandshake` over TCP and checks every command.
+
+## FAQ
+
+**Can I control my Mac from my iPhone for free?**
+Yes. MacRemote is free and open source. Install the MacRemote Host menu-bar app on your Mac and the MacRemote app on your iPhone, pair them once with a 6-digit code, and you get a trackpad, keyboard and media remote.
+
+**Can I use my Android phone as a trackpad or keyboard for my Mac?**
+Yes. Install the [Android APK](https://github.com/Eeman1113/MacRemote/releases/latest/download/MacRemote.apk). It has the same Trackpad, Keyboard, Media and Controls tabs as the iPhone app and pairs with the same Mac app.
+
+**Is MacRemote a free alternative to Remote Mouse or Unified Remote?**
+Yes. It does the same job (phone as mouse, trackpad, keyboard and media remote) with no ads, no subscription and no paid tier, and it adds MacBook-style gestures such as Mission Control and switching Spaces.
+
+**Does it need the internet?**
+No. The phone and the Mac talk directly over your local Wi-Fi. Nothing goes through a server, and there's no account.
+
+**Does it work on Intel Macs and macOS Sequoia?**
+Yes. The Mac app is a universal build for Intel and Apple Silicon and runs on macOS 15 Sequoia or newer. There's also an Intel-only DMG.
+
+**Can I control YouTube, Spotify or the volume on my Mac from my phone?**
+Yes. The Media tab shows what's playing in Spotify, Apple Music, or YouTube in Safari or Chrome, with artwork and a seek bar. The Controls tab sets volume and brightness.
+
+**Is it safe?**
+Pairing needs you to confirm the same 6-digit code on both screens, and every session is end-to-end encrypted. The Mac only accepts a fixed set of commands: it never runs shell commands, and it launches only apps you allow. See [Security design](#security-design).
+
+**Why isn't it on the App Store or Play Store?**
+Not yet. For now, get the Mac and Android apps from [Releases](https://github.com/Eeman1113/MacRemote/releases). On iPhone, build it with a free Apple ID in Xcode or sideload the `.ipa`. Star the repo to hear when store versions arrive.
+
+## Contributing
+Bug reports, ideas and pull requests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md), look for [good first issues](https://github.com/Eeman1113/MacRemote/labels/good%20first%20issue), or say hi in [Discussions](https://github.com/Eeman1113/MacRemote/discussions).
+
+**If MacRemote is useful to you, please ⭐ star the repo.** It helps other people find it.
 
 ## Security design
 - **Pairing:** X25519 with a commit-then-reveal step and a 6-digit short authentication string that both users confirm. A man-in-the-middle attacker has a 1-in-10⁶ chance per attempt. Neither device trusts the other until both users confirm.
@@ -161,4 +260,5 @@ The protocol code lives in `app/src/main/java/com/eeman1113/macremote/protocol` 
 - Brightness uses the hardware brightness keys. It's best-effort and usually doesn't work on external displays.
 - **Not built yet:** Bluetooth LE fallback, and same-Apple-Account discovery through CloudKit. CloudKit needs a paid developer team. `AccountDeviceRegistry` is the seam for it.
 
-MIT License.
+## License
+MIT License. See [LICENSE](LICENSE).

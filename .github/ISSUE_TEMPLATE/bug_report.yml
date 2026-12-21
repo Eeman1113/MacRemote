@@ -1,0 +1,83 @@
+name: Bug report
+description: Something isn't working on the Mac host, iPhone or Android app.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please check the [Troubleshooting](https://github.com/Eeman1113/MacRemote#troubleshooting) section of the README first.
+        For security issues, do not open an issue; use [private vulnerability reporting](https://github.com/Eeman1113/MacRemote/security/advisories/new) instead.
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Where does the problem happen?
+      multiple: true
+      options:
+        - Mac host
+        - iPhone
+        - Android
+    validations:
+      required: true
+  - type: input
+    id: host-version
+    attributes:
+      label: MacRemote Host version
+      description: Shown in the menu-bar app's Settings.
+      placeholder: "0.3.3"
+    validations:
+      required: true
+  - type: input
+    id: phone-version
+    attributes:
+      label: Phone app version
+      placeholder: "0.3.3"
+  - type: input
+    id: macos-version
+    attributes:
+      label: macOS version and Mac model
+      placeholder: "macOS 15.6 Sequoia, MacBook Pro 13-inch 2019 (Intel)"
+    validations:
+      required: true
+  - type: input
+    id: phone-os
+    attributes:
+      label: Phone model and OS version
+      placeholder: "iPhone 16, iOS 26.1 / Pixel 8, Android 15"
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the Trackpad tab
+        2. Swipe up with three fingers
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs and screenshots
+      description: |
+        On Android, use **Macs › Help › Share Log** (or Copy Log) and paste or attach it here. The log contains connection events and crashes, but no keys and nothing you typed.
+        On the Mac, relevant lines from Console.app (filter by "MacRemote") help too. Screenshots are welcome.
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I'm on the latest release of both the Mac host and the phone app.
+        - label: Accessibility is granted to MacRemote Host (README step A2).

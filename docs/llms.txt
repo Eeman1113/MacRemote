@@ -1,0 +1,42 @@
+# MacRemote
+
+> MacRemote is a free, open-source (MIT) app that turns an iPhone or Android phone into a remote for a Mac: media controls with now playing, a MacBook-style trackpad, a keyboard, and system and app controls. It works over local Wi-Fi with end-to-end encryption and has no cloud, account, ads, subscription or analytics.
+
+Tagline: "Remotely control your Mac from anywhere in your room."
+
+## Key facts
+
+- Two parts: MacRemote Host, a menu-bar app for the Mac, and the MacRemote phone app.
+- Mac requirements: macOS 15 Sequoia or newer, Intel or Apple Silicon (universal download, plus an Intel-only build).
+- Phone requirements: iOS 26.1 or newer, or Android 8 or newer. Phone and Mac must be on the same Wi-Fi network.
+- Current version: 0.3.3. Price: free. License: MIT. Author: Eeman Majumder.
+- Tabs: Media, Trackpad, Keyboard, Controls, Macs.
+- Media: now playing with artwork and seek for Spotify, Apple Music, and YouTube in Safari or Chrome. Play, pause and next work in any app via media keys.
+- Trackpad: tap to click, two-finger tap right-click, two-finger scroll with momentum, pinch zoom, two-finger swipe back/forward, three-finger tap Look Up, three or four fingers up for Mission Control, down for App Exposé, left/right to switch Spaces, spread four fingers for Show Desktop, touch and hold to drag.
+- Keyboard: live typing, modifier keys, arrow keys, shortcuts (copy, paste, undo, Spotlight, switch app).
+- Controls: volume, mute, brightness (best-effort), lock, sleep, display off, launch or switch to allowlisted apps.
+- Macs: discovery over Bonjour, pairing, multiple Macs, automatic reconnect.
+- Security: X25519 pairing with a 6-digit code confirmed on both screens; ChaCha20-Poly1305 encrypted sessions; keys in Keychain or Android Keystore; host accepts only allowlisted keys and apps and never runs shell commands.
+- Distribution: not in the App Store or Google Play yet. Mac app is not notarized (first open via right-click, Open) and needs Accessibility permission. iPhone app is built in Xcode with a free Apple ID or sideloaded (Sideloadly or AltStore) and must be renewed every 7 days with a free Apple ID. Android APK does not expire.
+- Not supported: Windows or Linux computers, Bluetooth, control over the internet.
+
+## Pages
+
+- [Home](https://eeman1113.github.io/MacRemote/): Features, downloads, gestures, security, comparison and FAQ.
+- [Control your Mac from your iPhone](https://eeman1113.github.io/MacRemote/control-mac-from-iphone/): Free step-by-step iPhone setup and pairing.
+- [Android phone as a Mac trackpad](https://eeman1113.github.io/MacRemote/android-phone-as-mac-trackpad/): Android APK setup, trackpad gestures and keyboard.
+- [Remote Mouse alternative](https://eeman1113.github.io/MacRemote/remote-mouse-alternative/): Honest comparison with Remote Mouse, Unified Remote and KDE Connect.
+- [Control YouTube and Spotify on Mac from your phone](https://eeman1113.github.io/MacRemote/control-youtube-spotify-on-mac-from-phone/): Media tab setup for YouTube, Spotify, Music and volume.
+
+## Downloads
+
+- [MacRemote Host for Mac (universal .dmg)](https://github.com/Eeman1113/MacRemote/releases/latest/download/MacRemoteHost.dmg): macOS 15+, Intel and Apple Silicon.
+- [MacRemote Host, Intel-only (.dmg)](https://github.com/Eeman1113/MacRemote/releases/latest/download/MacRemoteHost-Intel.dmg): Smaller build for Intel Macs.
+- [MacRemote for Android (.apk)](https://github.com/Eeman1113/MacRemote/releases/latest/download/MacRemote.apk): Android 8+.
+- [MacRemote for iPhone (unsigned .ipa)](https://github.com/Eeman1113/MacRemote/releases/latest/download/MacRemote.ipa): Sideload with Sideloadly or AltStore.
+
+## Source
+
+- [GitHub repository](https://github.com/Eeman1113/MacRemote): Source code, README with full setup and troubleshooting.
+- [iPhone install with Xcode](https://github.com/Eeman1113/MacRemote#part-b--put-the-app-on-your-iphone): README Part B.
+- [Releases](https://github.com/Eeman1113/MacRemote/releases): All versions and changelogs.

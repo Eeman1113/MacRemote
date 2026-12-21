@@ -1,0 +1,46 @@
+name: Feature request
+description: Suggest an idea or improvement for MacRemote.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea! For open-ended questions or brainstorming, [GitHub Discussions](https://github.com/Eeman1113/MacRemote/discussions) may be a better fit.
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Which part does this affect?
+      multiple: true
+      options:
+        - Mac host
+        - iPhone
+        - Android
+        - Protocol / MacRemoteKit
+        - Docs
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      placeholder: "I often want to ... but currently I have to ..."
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: What you'd like to happen.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contributing
+      options:
+        - label: I'd be willing to open a pull request for this.

@@ -3,7 +3,18 @@ import SwiftUI
 
 struct RootView: View {
     @Environment(RemoteClient.self) private var client
-    @State private var selection = Tabs.media
+    @State private var selection: Tabs = {
+        #if DEBUG
+        switch UserDefaults.standard.string(forKey: "ScreenshotTab") {
+        case "trackpad": return .trackpad
+        case "keyboard": return .keyboard
+        case "controls": return .controls
+        case "macs": return .macs
+        default: break
+        }
+        #endif
+        return .media
+    }()
 
     var body: some View {
         TabView(selection: $selection) {

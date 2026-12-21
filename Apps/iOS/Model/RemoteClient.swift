@@ -86,6 +86,9 @@ final class RemoteClient {
     private var pingCounter: UInt64 = 0
     private var pendingCommands: [UUID: String] = [:]
     private var isActive = true
+    #if DEBUG
+    fileprivate var isDemo = false
+    #endif
     private static let log = Logger(subsystem: "com.eeman1113.macremote", category: "Client")
 
     private var lastHostID: UUID? {
@@ -103,6 +106,9 @@ final class RemoteClient {
         }
         deviceName = defaults.string(forKey: "deviceName") ?? UIDevice.current.name
         trusted = trustStore.all()
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-ScreenshotDemo") { loadScreenshotDemo() }
+        #endif
     }
 
     private func availability(of id: UUID) -> Availability {
@@ -116,6 +122,9 @@ final class RemoteClient {
     // MARK: Lifecycle
 
     func sceneBecameActive() {
+        #if DEBUG
+        if isDemo { return }
+        #endif
         isActive = true
         startBrowsing()
         autoConnectIfPossible()
@@ -460,3 +469,60 @@ final class RemoteClient {
         pendingCommands.removeAll()
     }
 }
+
+#if DEBUG
+// MARK: Screenshot demo (Debug builds only; launch with -ScreenshotDemo)
+
+extension RemoteClient {
+    private static let demoHostID = UUID(uuidString: "6F1C2A4E-0B7D-4E52-9C1A-3D2B8E5F7A10")!
+
+    private static func demoIcon(_ symbol: String, _ color: UIColor) -> Data? {
+        let size = CGSize(width: 96, height: 96)
+        return UIGraphicsImageRenderer(size: size).image { _ in
+            let rect = CGRect(origin: .zero, size: size)
+            color.setFill()
+            UIBezierPath(roundedRect: rect, cornerRadius: 22).fill()
+            let config = UIImage.SymbolConfiguration(pointSize: 46, weight: .semibold)
+            if let glyph = UIImage(systemName: symbol, withConfiguration: config)?.withTintColor(.white, renderingMode: .alwaysOriginal) {
+                glyph.draw(at: CGPoint(x: (size.width - glyph.size.width) / 2, y: (size.height - glyph.size.height) / 2))
+            }
+        }.pngData()
+    }
+
+    private static func demoArtwork() -> UIImage {
+        let size = CGSize(width: 600, height: 600)
+        return UIGraphicsImageRenderer(size: size).image { context in
+            let colors = [UIColor(red: 0.98, green: 0.36, blue: 0.42, alpha: 1).cgColor,
+                          UIColor(red: 0.45, green: 0.22, blue: 0.85, alpha: 1).cgColor,
+                          UIColor(red: 0.10, green: 0.55, blue: 0.95, alpha: 1).cgColor]
+            let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors as CFArray, locations: [0, 0.55, 1])!
+            context.cgContext.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: size.width, y: size.height), options: [])
+            UIColor.white.withAlphaComponent(0.18).setFill()
+            UIBezierPath(ovalIn: CGRect(x: 150, y: 150, width: 300, height: 300)).fill()
+            UIColor.white.withAlphaComponent(0.35).setFill()
+            UIBezierPath(ovalIn: CGRect(x: 255, y: 255, width: 90, height: 90)).fill()
+        }
+    }
+
+    fileprivate func loadScreenshotDemo() {
+        isDemo = true
+        let name = "MacBook Pro"
+        trusted = [PairedPeer(id: Self.demoHostID, name: name, key: Data(count: 32))]
+        phase = .connected(hostID: Self.demoHostID)
+        let track = NowPlaying(appName: "Spotify", bundleID: "com.spotify.client", title: "Golden Hour Drive",
+                               artist: "Neon Coast", album: "Late Summer", isPlaying: true,
+                               position: 97, duration: 243, canSeek: true, artworkID: "demo")
+        hostState = HostState(hostName: name, volume: 0.62, isMuted: false, nowPlaying: track,
+                              frontmostBundleID: "com.spotify.client", permissions: HostPermissions(canPostEvents: true))
+        artwork = ("demo", Self.demoArtwork())
+        apps = [
+            AppInfo(bundleID: "com.spotify.client", name: "Spotify", isRunning: true, canLaunch: true, icon: Self.demoIcon("music.note", .systemGreen)),
+            AppInfo(bundleID: "com.apple.Safari", name: "Safari", isRunning: true, canLaunch: true, icon: Self.demoIcon("safari.fill", .systemBlue)),
+            AppInfo(bundleID: "com.apple.Music", name: "Music", isRunning: false, canLaunch: true, icon: Self.demoIcon("music.quarternote.3", .systemPink)),
+            AppInfo(bundleID: "com.apple.TV", name: "TV", isRunning: false, canLaunch: true, icon: Self.demoIcon("tv.fill", .darkGray)),
+            AppInfo(bundleID: "com.apple.Keynote", name: "Keynote", isRunning: false, canLaunch: true, icon: Self.demoIcon("play.rectangle.fill", .systemIndigo)),
+            AppInfo(bundleID: "us.zoom.xos", name: "Zoom", isRunning: false, canLaunch: true, icon: Self.demoIcon("video.fill", .systemTeal)),
+        ]
+    }
+}
+#endif
