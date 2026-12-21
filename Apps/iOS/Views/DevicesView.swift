@@ -4,6 +4,7 @@ import SwiftUI
 /// Device picker and settings.
 struct DevicesView: View {
     @Environment(RemoteClient.self) private var client
+    @State private var addingByAddress = false
 
     var body: some View {
         NavigationStack {
@@ -40,6 +41,9 @@ struct DevicesView: View {
                                 Button("Forget", systemImage: "trash", role: .destructive) { client.forget(host.id) }
                             }
                             .contextMenu {
+                                if host.hasManualAddress {
+                                    Button("Remove Address", systemImage: "network.slash") { client.removeManualHost(host.id) }
+                                }
                                 Button("Forget This Mac", systemImage: "trash", role: .destructive) { client.forget(host.id) }
                             }
                     }
@@ -57,20 +61,102 @@ struct DevicesView: View {
                         }
                     }
                     ForEach(nearby) { host in
-                        HostRow(host: host)
+                        if host.hasManualAddress {
+                            HostRow(host: host)
+                                .swipeActions {
+                                    Button("Remove", systemImage: "trash", role: .destructive) { client.removeManualHost(host.id) }
+                                }
+                                .contextMenu {
+                                    Button("Remove", systemImage: "trash", role: .destructive) { client.removeManualHost(host.id) }
+                                }
+                        } else {
+                            HostRow(host: host)
+                        }
+                    }
+                    Button {
+                        addingByAddress = true
+                    } label: {
+                        Label("Add Mac by Address", systemImage: "plus.circle.fill")
                     }
                 } header: {
                     Text("Nearby")
                 } footer: {
-                    Text("New Macs need a one-time pairing: you’ll confirm the same 6-digit code on both screens.")
+                    Text("New Macs need a one-time pairing: you’ll confirm the same 6-digit code on both screens. Using Tailscale? Add your Mac by address.")
                 }
 
                 SettingsSection()
             }
             .navigationTitle("Macs")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Add Mac by Address", systemImage: "plus") { addingByAddress = true }
+                }
+            }
             .scrollContentBackground(.hidden)
             .remoteBackground()
+            .sheet(isPresented: $addingByAddress) {
+                AddByAddressSheet()
+            }
         }
+    }
+}
+
+/// Adds a Mac by IP address or hostname, for networks where Bonjour doesn't reach (e.g. Tailscale).
+private struct AddByAddressSheet: View {
+    @Environment(RemoteClient.self) private var client
+    @Environment(\.dismiss) private var dismiss
+    @State private var address = ""
+    @State private var port = String(ProtocolInfo.defaultPort)
+    @FocusState private var addressFocused: Bool
+
+    private var parsed: (host: String, port: UInt16)? {
+        RemoteClient.ManualHost.parse(address: address, port: port)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("100.101.102.103 or my-mac.tailnet.ts.net", text: $address)
+                        .keyboardType(.URL)
+                        .textContentType(.URL)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .focused($addressFocused)
+                        .submitLabel(.done)
+                        .onSubmit(add)
+                    LabeledContent("Port") {
+                        TextField("Port", text: $port)
+                            .keyboardType(.numberPad)
+                            .multilineTextAlignment(.trailing)
+                    }
+                } header: {
+                    Text("Address")
+                } footer: {
+                    Text("Use this for Tailscale or another network where your Mac doesn’t appear automatically. Find the address in the MacRemote menu on your Mac.")
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .navigationTitle("Add Mac by Address")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel", systemImage: "xmark") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Add", action: add)
+                        .disabled(parsed == nil)
+                }
+            }
+            .onAppear { addressFocused = true }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func add() {
+        guard let parsed else { return }
+        client.addManualHost(host: parsed.host, port: parsed.port)
+        dismiss()
     }
 }
 
@@ -109,7 +195,12 @@ private struct HostRow: View {
         switch host.availability {
         case .connected: "Connected"
         case .connecting: "Connecting…"
-        case .available: host.isTrusted ? "Available" : "New — tap to pair"
+        case .available:
+            if let address = host.viaAddress {
+                host.isTrusted ? "Via \(address)" : "\(address) — tap to pair"
+            } else {
+                host.isTrusted ? "Available" : "New — tap to pair"
+            }
         case .offline: "Not nearby"
         }
     }
@@ -162,7 +253,7 @@ private struct SettingsSection: View {
             Toggle("Haptics", isOn: $haptics)
         }
         Section {
-            Label("Control traffic never leaves your local network and is end-to-end encrypted.", systemImage: "lock.shield.fill")
+            Label("Control traffic goes directly between your devices and is end-to-end encrypted.", systemImage: "lock.shield.fill")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }

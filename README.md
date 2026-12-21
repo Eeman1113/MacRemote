@@ -95,6 +95,16 @@ Apple doesn't let anyone install an iPhone app outside the App Store without sig
 
 ---
 
+## Use it from anywhere with Tailscale
+Bonjour only finds your Mac on the same Wi-Fi. With [Tailscale](https://tailscale.com), you can control the Mac from any network.
+1. Install Tailscale on the Mac and on the phone, sign in to the same account on both, and turn it on.
+2. On the Mac, click the MacRemote menu-bar icon. Under **Connect from Anywhere**, copy the Mac's Tailscale name (e.g. `my-mac.tail1234.ts.net`) or IP (`100.x.y.z`). The port is **52555**.
+3. On the phone, go to **Macs › Add Mac by Address**, paste the name or IP, keep port 52555, and tap **Add**.
+4. Tap the new entry and pair with the 6-digit code, the same way as in **Part C**. You do this once per address, even if you already paired on Wi-Fi. Afterwards it merges with your existing Mac in **My Macs**.
+
+From then on, the phone uses Wi-Fi when you're home and Tailscale when you're away. It's still end-to-end encrypted and paired; Tailscale only carries the traffic.
+The trackpad feels best when Tailscale connects the devices directly. On a relayed connection the pointer can lag a little.
+
 ## Troubleshooting
 | Problem | Fix |
 |---|---|

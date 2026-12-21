@@ -17,7 +17,16 @@ sealed class Phase {
 enum class Availability { CONNECTED, CONNECTING, AVAILABLE, OFFLINE }
 
 /** A row in the Mac picker. */
-data class HostEntry(val id: UUID, val name: String, val isTrusted: Boolean, val availability: Availability)
+data class HostEntry(
+    val id: UUID,
+    val name: String,
+    val isTrusted: Boolean,
+    val availability: Availability,
+    /** Set when the Mac is only reachable by a manually added address (not seen by NSD right now). */
+    val viaAddress: String? = null,
+    /** The row has a manually added address the user can remove. */
+    val hasManualAddress: Boolean = false,
+)
 
 class ArtworkImage(val id: String, val bitmap: Bitmap)
 

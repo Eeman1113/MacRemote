@@ -8,6 +8,8 @@ object ProtocolInfo {
     const val SERVICE_TYPE = "_macremote._tcp"
     const val TXT_HOST_ID = "id"
     const val TXT_VERSION = "v"
+    /** Fixed port the Mac listens on, for connecting by address (e.g. over Tailscale). */
+    const val DEFAULT_PORT = 52555
     const val MAX_FRAME_SIZE = 1 shl 20
     const val MAX_TEXT_LENGTH = 1_000
     const val MAX_POINTER_DELTA = 4_000.0

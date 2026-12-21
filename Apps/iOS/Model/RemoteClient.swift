@@ -26,6 +26,56 @@ final class RemoteClient {
         var name: String
         var isTrusted: Bool
         var availability: Availability
+        /// The typed address, when the Mac is reachable only by address (not seen via Bonjour).
+        var viaAddress: String?
+        /// Has a manually added address that can be removed from this row.
+        var hasManualAddress: Bool
+    }
+
+    /// A Mac added by typing its address (Tailscale or another routed network, where Bonjour doesn't reach).
+    struct ManualHost: Codable, Identifiable, Equatable, Sendable {
+        /// Local placeholder identifier, used until the Mac's real ID is known.
+        var id: UUID
+        var host: String
+        var port: UInt16
+        /// The Mac's real host ID, learned after pairing or authenticating.
+        var hostID: UUID?
+        var name: String?
+
+        /// The identifier the host list and connection logic use for this entry.
+        var rowID: UUID { hostID ?? id }
+
+        var endpoint: NWEndpoint {
+            .hostPort(host: NWEndpoint.Host(host), port: NWEndpoint.Port(rawValue: port) ?? .any)
+        }
+
+        var displayAddress: String {
+            guard port != ProtocolInfo.defaultPort else { return host }
+            return host.contains(":") ? "[\(host)]:\(port)" : "\(host):\(port)"
+        }
+
+        /// Normalises user input: trims whitespace, strips a URL scheme, path and brackets, and takes a
+        /// trailing `:port` from the address over `port`. Returns nil when the host or port is invalid.
+        static func parse(address: String, port portText: String) -> (host: String, port: UInt16)? {
+            var host = address.trimmingCharacters(in: .whitespacesAndNewlines)
+            var portText = portText.trimmingCharacters(in: .whitespacesAndNewlines)
+            if let scheme = host.range(of: "://") { host = String(host[scheme.upperBound...]) }
+            if let slash = host.firstIndex(of: "/") { host = String(host[..<slash]) }
+            if host.hasPrefix("["), let close = host.firstIndex(of: "]") {
+                // [IPv6] or [IPv6]:port
+                let rest = host[host.index(after: close)...]
+                if rest.hasPrefix(":") { portText = String(rest.dropFirst()) }
+                host = String(host[host.index(after: host.startIndex)..<close])
+            } else if host.filter({ $0 == ":" }).count == 1, let colon = host.lastIndex(of: ":") {
+                // host:port (a bare IPv6 address has several colons and is left alone)
+                portText = String(host[host.index(after: colon)...])
+                host = String(host[..<colon])
+            }
+            host = host.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !host.isEmpty, !host.contains(where: \.isWhitespace),
+                  let port = Int(portText), (1...65535).contains(port) else { return nil }
+            return (host, UInt16(port))
+        }
     }
 
     // MARK: Observable state
@@ -36,6 +86,9 @@ final class RemoteClient {
     private(set) var artwork: (id: String, image: UIImage)?
     private(set) var trusted: [PairedPeer] = []
     private(set) var discovered: [UUID: (name: String, endpoint: NWEndpoint)] = [:]
+    private(set) var manualHosts: [ManualHost] = [] {
+        didSet { saveManualHosts() }
+    }
     private(set) var browserError: String?
     /// Short-lived error banner from a failed command.
     private(set) var notice: String?
@@ -59,12 +112,23 @@ final class RemoteClient {
     var hosts: [HostEntry] {
         let trustedIDs = Set(trusted.map(\.id))
         let mine = trusted.map { peer in
-            HostEntry(id: peer.id, name: discovered[peer.id]?.name ?? peer.name, isTrusted: true, availability: availability(of: peer.id))
+            HostEntry(id: peer.id, name: discovered[peer.id]?.name ?? peer.name, isTrusted: true,
+                      availability: availability(of: peer.id), viaAddress: viaAddress(of: peer.id),
+                      hasManualAddress: manualHost(for: peer.id) != nil)
         }
-        let nearby = discovered
+        var nearby = discovered
             .filter { !trustedIDs.contains($0.key) }
-            .map { HostEntry(id: $0.key, name: $0.value.name, isTrusted: false, availability: availability(of: $0.key)) }
-            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+            .map { HostEntry(id: $0.key, name: $0.value.name, isTrusted: false, availability: availability(of: $0.key),
+                             viaAddress: nil, hasManualAddress: manualHost(for: $0.key) != nil) }
+        // Manual entries not already shown as a trusted or discovered Mac (merged by real host ID).
+        var shown = trustedIDs.union(discovered.keys)
+        for manual in manualHosts where !shown.contains(manual.rowID) {
+            shown.insert(manual.rowID)
+            nearby.append(HostEntry(id: manual.rowID, name: manual.name ?? manual.displayAddress, isTrusted: false,
+                                    availability: availability(of: manual.rowID), viaAddress: manual.displayAddress,
+                                    hasManualAddress: true))
+        }
+        nearby.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         return mine + nearby
     }
 
@@ -76,6 +140,10 @@ final class RemoteClient {
     private var connection: SecureConnection?
     private var handshake: ClientHandshake?
     private var activeHostID: UUID?
+    /// The current attempt uses a typed address rather than a Bonjour endpoint.
+    private var activeViaAddress: String?
+    private var browseStartedAt = Date.distantPast
+    private var autoConnectRetry: Task<Void, Never>?
     private var userClosed = false
     private var reconnectAttempt = 0
     private var reconnectTask: Task<Void, Never>?
@@ -103,13 +171,76 @@ final class RemoteClient {
         }
         deviceName = defaults.string(forKey: "deviceName") ?? UIDevice.current.name
         trusted = trustStore.all()
+        if let data = defaults.data(forKey: "manualHosts"),
+           let saved = try? JSONDecoder().decode([ManualHost].self, from: data) {
+            manualHosts = saved
+        }
     }
 
     private func availability(of id: UUID) -> Availability {
         switch phase {
         case .connected(id): .connected
         case .connecting(id, _), .pairing(id, _, _, _): .connecting
-        default: discovered[id] == nil ? .offline : .available
+        default: isReachable(id) ? .available : .offline
+        }
+    }
+
+    /// Seen via Bonjour, or has a typed address (whose reachability we only learn by trying).
+    private func isReachable(_ id: UUID) -> Bool {
+        discovered[id] != nil || manualHost(for: id) != nil
+    }
+
+    /// The typed address to show when the Mac isn't also visible via Bonjour.
+    private func viaAddress(of id: UUID) -> String? {
+        discovered[id] == nil ? manualHost(for: id)?.displayAddress : nil
+    }
+
+    private func manualHost(for id: UUID) -> ManualHost? {
+        manualHosts.first { $0.hostID == id } ?? manualHosts.first { $0.id == id }
+    }
+
+    // MARK: Manual addresses
+
+    /// Adds a Mac by address. Returns the row ID to connect to.
+    @discardableResult
+    func addManualHost(host: String, port: UInt16) -> UUID {
+        if let existing = manualHosts.first(where: { $0.host.caseInsensitiveCompare(host) == .orderedSame && $0.port == port }) {
+            return existing.rowID
+        }
+        let entry = ManualHost(id: UUID(), host: host, port: port, hostID: nil, name: nil)
+        manualHosts.append(entry)
+        return entry.rowID
+    }
+
+    /// Removes the typed address for a row (an unpaired Mac disappears; a trusted one stays).
+    func removeManualHost(_ rowID: UUID) {
+        if activeHostID == rowID, discovered[rowID] == nil { disconnect() }
+        manualHosts.removeAll { $0.id == rowID || $0.hostID == rowID }
+    }
+
+    private func saveManualHosts() {
+        if let data = try? JSONEncoder().encode(manualHosts) {
+            UserDefaults.standard.set(data, forKey: "manualHosts")
+        }
+    }
+
+    /// Pairing learned the real host ID: record it on the manual entry and re-key the session to it.
+    private func adoptPairedPeer(_ peer: PairedPeer) {
+        guard let active = activeHostID else { return }
+        if let index = manualHosts.firstIndex(where: { $0.id == active || $0.hostID == active }) {
+            var entry = manualHosts[index]
+            entry.hostID = peer.id
+            entry.name = peer.name
+            var updated = manualHosts
+            updated[index] = entry
+            // One address per Mac: drop older entries that resolved to the same Mac.
+            updated.removeAll { $0.id != entry.id && $0.hostID == peer.id }
+            manualHosts = updated
+        }
+        guard active != peer.id else { return }
+        activeHostID = peer.id
+        if case .pairing(_, let name, let code, let confirmed) = phase {
+            phase = .pairing(hostID: peer.id, hostName: name, code: code, confirmed: confirmed)
         }
     }
 
@@ -136,6 +267,7 @@ final class RemoteClient {
 
     func startBrowsing() {
         guard browser == nil else { return }
+        browseStartedAt = Date()
         let browser = NWBrowser(for: .bonjourWithTXTRecord(type: ProtocolInfo.bonjourServiceType, domain: nil),
                                 using: SecureConnection.parameters())
         browser.browseResultsChangedHandler = { [weak self] results, _ in
@@ -190,24 +322,53 @@ final class RemoteClient {
         default: return
         }
         // Prefer the last Mac; otherwise the only trusted Mac nearby.
-        let nearbyTrusted = trusted.filter { discovered[$0.id] != nil }
+        let nearbyTrusted = trusted.filter { isReachable($0.id) }
+        let target: UUID?
         if let last = lastHostID, nearbyTrusted.contains(where: { $0.id == last }) {
-            connect(to: last)
+            target = last
         } else if nearbyTrusted.count == 1, lastHostID == nil {
-            connect(to: nearbyTrusted[0].id)
+            target = nearbyTrusted[0].id
+        } else {
+            target = nil
         }
+        guard let target else { return }
+        // Give Bonjour a moment after browsing starts, so the same Wi-Fi wins over a typed address.
+        let wait = 1.5 - Date().timeIntervalSince(browseStartedAt)
+        if discovered[target] == nil, wait > 0 {
+            guard autoConnectRetry == nil else { return }
+            autoConnectRetry = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(wait))
+                guard let self, !Task.isCancelled else { return }
+                self.autoConnectRetry = nil
+                self.autoConnectIfPossible()
+            }
+            return
+        }
+        connect(to: target)
     }
 
     // MARK: Connecting
 
     func connect(to hostID: UUID, isReconnect: Bool = false) {
-        guard let endpoint = discovered[hostID]?.endpoint else {
+        // Bonjour wins when the Mac is on the same network; otherwise use the typed address.
+        let endpoint: NWEndpoint
+        let viaAddress: String?
+        if let bonjour = discovered[hostID]?.endpoint {
+            endpoint = bonjour
+            viaAddress = nil
+        } else if let manual = manualHost(for: hostID) {
+            endpoint = manual.endpoint
+            viaAddress = manual.displayAddress
+        } else {
             phase = .failed(hostID: hostID, message: "That Mac isn’t nearby. Make sure MacRemote Host is running on it.")
             return
         }
+        autoConnectRetry?.cancel()
+        autoConnectRetry = nil
         closeConnection()
         userClosed = false
         activeHostID = hostID
+        activeViaAddress = viaAddress
 
         let mode: ClientHandshake.Mode
         if let peer = trusted.first(where: { $0.id == hostID }) {
@@ -215,7 +376,8 @@ final class RemoteClient {
             phase = .connecting(hostID: hostID, isReconnect: isReconnect)
         } else {
             mode = .pair
-            phase = .pairing(hostID: hostID, hostName: discovered[hostID]?.name ?? "Mac", code: nil, confirmed: false)
+            let name = discovered[hostID]?.name ?? manualHost(for: hostID).map { $0.name ?? $0.displayAddress } ?? "Mac"
+            phase = .pairing(hostID: hostID, hostName: name, code: nil, confirmed: false)
         }
 
         handshake = ClientHandshake(deviceID: deviceID, deviceName: deviceName, mode: mode)
@@ -236,11 +398,16 @@ final class RemoteClient {
 
         connectTimeout?.cancel()
         connectTimeout = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(10))
+            // Tailscale may need a few extra seconds to wake up or relay.
+            try? await Task.sleep(for: .seconds(viaAddress == nil ? 10 : 15))
             guard let self, !Task.isCancelled else { return }
             switch self.phase {
             case .connecting, .pairing(_, _, nil, _):
-                self.fail("Couldn’t reach the Mac. Check that both devices are on the same network.")
+                if let viaAddress {
+                    self.fail("Couldn’t reach the Mac at \(viaAddress). Check that Tailscale (or your VPN) is connected on both devices and MacRemote Host is running.")
+                } else {
+                    self.fail("Couldn’t reach the Mac. Check that both devices are on the same network.")
+                }
             default: break
             }
         }
@@ -273,6 +440,7 @@ final class RemoteClient {
         if activeHostID == hostID { disconnect() }
         try? trustStore.remove(id: hostID)
         trusted = trustStore.all()
+        manualHosts.removeAll { $0.hostID == hostID || $0.id == hostID }
         if lastHostID == hostID { lastHostID = nil }
     }
 
@@ -303,6 +471,7 @@ final class RemoteClient {
                     Self.log.error("Saving pairing failed: \(String(describing: error), privacy: .public)")
                 }
                 trusted = trustStore.all()
+                adoptPairedPeer(peer)
             case .established(let host, _, let cipher):
                 connection?.upgrade(with: cipher)
                 established(host)
@@ -432,7 +601,7 @@ final class RemoteClient {
             try? await Task.sleep(for: .seconds(delay))
             guard let self, !Task.isCancelled else { return }
             self.reconnectTask = nil
-            if self.discovered[hostID] != nil {
+            if self.isReachable(hostID) {
                 self.connect(to: hostID, isReconnect: true)
             } else {
                 self.scheduleReconnect(to: hostID)

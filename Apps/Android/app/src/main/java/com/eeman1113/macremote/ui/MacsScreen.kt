@@ -76,6 +76,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.clickable
 import kotlinx.coroutines.delay
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.LinkOff
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.text.input.KeyboardType
+import com.eeman1113.macremote.client.ManualAddress
+import com.eeman1113.macremote.protocol.ProtocolInfo
 
 /** Device picker and settings. */
 @Composable
@@ -84,6 +91,17 @@ fun MacsScreen(contentPadding: PaddingValues) {
     val state = rememberClientState()
     val mine = state.hosts.filter { it.isTrusted }
     val nearby = state.hosts.filter { !it.isTrusted }
+    var addingByAddress by remember { mutableStateOf(false) }
+
+    if (addingByAddress) {
+        AddByAddressDialog(
+            onAdd = { host, port ->
+                addingByAddress = false
+                client.addManualMac(host, port)
+            },
+            onDismiss = { addingByAddress = false },
+        )
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -152,7 +170,11 @@ fun MacsScreen(contentPadding: PaddingValues) {
                 }
                 mine.forEachIndexed { index, host ->
                     if (index > 0) RowDivider(inset = 74.dp)
-                    HostRow(host, onForget = { client.forget(host.id) })
+                    HostRow(
+                        host,
+                        onForget = { client.forget(host.id) },
+                        onRemoveAddress = if (host.hasManualAddress) ({ client.removeManualMac(host.id) }) else null,
+                    )
                 }
             }
         }
@@ -182,8 +204,14 @@ fun MacsScreen(contentPadding: PaddingValues) {
                 }
                 nearby.forEachIndexed { index, host ->
                     if (index > 0) RowDivider(inset = 74.dp)
-                    HostRow(host, onForget = null)
+                    HostRow(
+                        host,
+                        onForget = null,
+                        onRemoveAddress = if (host.hasManualAddress) ({ client.removeManualMac(host.id) }) else null,
+                    )
                 }
+                RowDivider(inset = if (nearby.isEmpty()) 16.dp else 52.dp)
+                ActionRow(Icons.Rounded.Add, "Add Mac by Address") { addingByAddress = true }
             }
         }
 
@@ -240,7 +268,7 @@ private fun RowDivider(inset: androidx.compose.ui.unit.Dp = 16.dp) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun HostRow(host: HostEntry, onForget: (() -> Unit)?) {
+private fun HostRow(host: HostEntry, onForget: (() -> Unit)?, onRemoveAddress: (() -> Unit)? = null) {
     val client = LocalRemoteClient.current
     val haptics = rememberHaptics()
     var menuOpen by remember { mutableStateOf(false) }
@@ -249,17 +277,23 @@ private fun HostRow(host: HostEntry, onForget: (() -> Unit)?) {
     val status = when (host.availability) {
         Availability.CONNECTED -> "Connected"
         Availability.CONNECTING -> "Connecting…"
-        Availability.AVAILABLE -> if (host.isTrusted) "Available" else "New — tap to pair"
+        Availability.AVAILABLE -> when {
+            !host.isTrusted && host.viaAddress != null -> "${host.viaAddress} — tap to pair"
+            !host.isTrusted -> "New — tap to pair"
+            host.viaAddress != null -> "Via ${host.viaAddress}"
+            else -> "Available"
+        }
         Availability.OFFLINE -> "Not nearby"
     }
 
+    val hasMenu = onForget != null || onRemoveAddress != null
     Box {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .combinedClickable(
-                    enabled = enabled || onForget != null,
-                    onLongClick = onForget?.let {
+                    enabled = enabled || hasMenu,
+                    onLongClick = if (!hasMenu) null else {
                         {
                             haptics.heavy()
                             menuOpen = true
@@ -317,15 +351,26 @@ private fun HostRow(host: HostEntry, onForget: (() -> Unit)?) {
                 )
                 Availability.OFFLINE -> Unit
             }
-            if (onForget != null) {
+            if (hasMenu) {
                 IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(32.dp)) {
                     Icon(Icons.Rounded.MoreVert, contentDescription = "More options for ${host.name}", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
-        if (onForget != null) {
+        if (hasMenu) {
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                DropdownMenuItem(
+                if (onRemoveAddress != null) {
+                    DropdownMenuItem(
+                        text = { Text(if (host.isTrusted) "Remove Address" else "Remove") },
+                        leadingIcon = { Icon(Icons.Rounded.LinkOff, contentDescription = null) },
+                        onClick = {
+                            menuOpen = false
+                            haptics.light()
+                            onRemoveAddress()
+                        },
+                    )
+                }
+                if (onForget != null) DropdownMenuItem(
                     text = { Text("Forget This Mac", color = MaterialTheme.colorScheme.error) },
                     leadingIcon = { Icon(Icons.Rounded.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
                     onClick = {
@@ -444,7 +489,7 @@ private fun SettingsSections(deviceName: String, onDeviceName: (String) -> Unit)
         ) {
             Icon(Icons.Rounded.Shield, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
             Text(
-                "Control traffic never leaves your local network and is end-to-end encrypted.",
+                "Control traffic goes directly between your devices and is end-to-end encrypted.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -510,4 +555,84 @@ private fun ActionRow(icon: ImageVector, title: String, onClick: () -> Unit) {
         Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
         Text(title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
     }
+}
+
+/** "Add Mac by Address": for Tailscale or any routed network where NSD doesn't find the Mac. */
+@Composable
+private fun AddByAddressDialog(onAdd: (host: String, port: Int) -> Unit, onDismiss: () -> Unit) {
+    var address by remember { mutableStateOf("") }
+    var port by remember { mutableStateOf(ProtocolInfo.DEFAULT_PORT.toString()) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    /** A pasted "host:port" moves its port into the port field. */
+    fun splitPort() {
+        val (host, embedded) = ManualAddress.split(address)
+        if (embedded != null && embedded.isNotBlank() && embedded.all { it.isDigit() }) {
+            address = host
+            port = embedded
+        }
+    }
+
+    fun submit() {
+        splitPort()
+        when (val result = ManualAddress.parse(address, port)) {
+            is ManualAddress.Result.Ok -> onAdd(result.host, result.port)
+            is ManualAddress.Result.Error -> error = result.message
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Rounded.LaptopMac, contentDescription = null) },
+        title = { Text("Add Mac by Address") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    value = address,
+                    onValueChange = {
+                        address = it.take(255)
+                        error = null
+                    },
+                    label = { Text("Address") },
+                    placeholder = { Text("100.101.102.103 or my-mac.tailnet.ts.net") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Uri,
+                        capitalization = KeyboardCapitalization.None,
+                        autoCorrectEnabled = false,
+                        imeAction = ImeAction.Next,
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onFocusChanged { if (!it.isFocused) splitPort() },
+                )
+                OutlinedTextField(
+                    value = port,
+                    onValueChange = { value ->
+                        port = value.filter { it.isDigit() }.take(5)
+                        error = null
+                    },
+                    label = { Text("Port") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { submit() }),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+                Text(
+                    "Use this for Tailscale or another network where your Mac doesn’t appear automatically. " +
+                        "Find the address in the MacRemote menu on your Mac.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { submit() }) { Text("Add", fontWeight = FontWeight.SemiBold) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        },
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+    )
 }

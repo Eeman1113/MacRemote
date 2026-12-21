@@ -21,6 +21,14 @@ final class HostController {
     private(set) var pendingPairing: (session: HostSession, request: PairingApprovalRequest)?
     private(set) var canPostEvents = EventPoster.hasAccess
     private(set) var lastError: String?
+    /// The TCP port the listener is bound to, once it's ready.
+    private(set) var listeningPort: UInt16?
+    /// False when `ProtocolInfo.defaultPort` was taken and the listener fell back to an ephemeral port.
+    private(set) var usingFixedPort = true
+    /// This Mac's Tailscale IPv4 (100.64.0.0/10), if Tailscale is up.
+    private(set) var tailscaleAddress: String?
+    /// This Mac's MagicDNS name (no trailing dot), if the Tailscale CLI could tell us.
+    private(set) var tailscaleDNSName: String?
 
     var allowPairing: Bool {
         didSet { UserDefaults.standard.set(allowPairing, forKey: "allowPairing") }
@@ -51,6 +59,13 @@ final class HostController {
     @ObservationIgnored private lazy var router = CommandRouter(media: MacMediaEngine(monitor: nowPlaying), audio: audio, input: input,
                                             apps: apps, system: system)
     private var listener: NWListener?
+    /// The port the current listener was asked for; nil means ephemeral.
+    private var requestedPort: UInt16?
+    private var retryTask: Task<Void, Never>?
+    private var networkTask: Task<Void, Never>?
+    @ObservationIgnored private var isRefreshingNetwork = false
+    @ObservationIgnored private var lastPortReclaimAttempt = Date.distantPast
+    @ObservationIgnored private let pathMonitor = NWPathMonitor()
     private var lastBroadcastState: HostState?
     private var stateTask: Task<Void, Never>?
     private var catalogDebounce: Task<Void, Never>?
@@ -75,6 +90,17 @@ final class HostController {
 
     func start() {
         startListener()
+        pathMonitor.pathUpdateHandler = { [weak self] _ in
+            MainActor.assumeIsolated { self?.refreshNetworkInfo() }
+        }
+        pathMonitor.start(queue: .main)
+        networkTask = Task { [weak self] in
+            while !Task.isCancelled {
+                self?.refreshNetworkInfo()
+                self?.reclaimFixedPortIfFree()
+                try? await Task.sleep(for: .seconds(30))
+            }
+        }
         stateTask = Task { [weak self] in
             while !Task.isCancelled {
                 self?.tick()
@@ -85,44 +111,107 @@ final class HostController {
 
     // MARK: Listener
 
-    private func startListener() {
+    /// Binds to `ProtocolInfo.defaultPort` so phones can connect by address (Tailscale, VPNs) where Bonjour
+    /// doesn't reach. If that port is taken, falls back to an ephemeral port; Bonjour works either way.
+    private func startListener(preferFixedPort: Bool = true) {
+        retryTask?.cancel()
+        retryTask = nil
         listener?.cancel()
+        listener = nil
+        listeningPort = nil
         listenerStatus = .starting
+        let port = preferFixedPort ? ProtocolInfo.defaultPort : nil
+        requestedPort = port
         do {
-            let listener = try NWListener(using: SecureConnection.parameters())
+            let parameters = SecureConnection.parameters()
+            let listener = if let port, let endpointPort = NWEndpoint.Port(rawValue: port) {
+                try NWListener(using: parameters, on: endpointPort)
+            } else {
+                try NWListener(using: parameters)
+            }
             let txt = NWTXTRecord([ProtocolInfo.txtHostIDKey: hostID.uuidString, ProtocolInfo.txtVersionKey: "\(ProtocolInfo.version)"])
             listener.service = NWListener.Service(name: hostName, type: ProtocolInfo.bonjourServiceType, txtRecord: txt)
-            listener.stateUpdateHandler = { [weak self] state in
-                MainActor.assumeIsolated { self?.listenerChanged(state) }
+            listener.stateUpdateHandler = { [weak self, weak listener] state in
+                MainActor.assumeIsolated {
+                    // Ignore late callbacks from a listener we've already replaced.
+                    guard let self, let listener, listener === self.listener else { return }
+                    self.listenerChanged(state, listener: listener)
+                }
             }
             listener.newConnectionHandler = { [weak self] connection in
                 MainActor.assumeIsolated { self?.accept(connection) }
             }
-            listener.start(queue: .main)
             self.listener = listener
+            listener.start(queue: .main)
         } catch {
+            if port != nil {
+                Self.log.error("Couldn't listen on port \(ProtocolInfo.defaultPort): \(error.localizedDescription, privacy: .public); using an ephemeral port")
+                usingFixedPort = false
+                startListener(preferFixedPort: false)
+                return
+            }
             listenerStatus = .failed(error.localizedDescription)
             retryListener()
         }
     }
 
-    private func listenerChanged(_ state: NWListener.State) {
+    private func listenerChanged(_ state: NWListener.State, listener: NWListener) {
         switch state {
         case .ready:
             listenerStatus = .advertising
+            listeningPort = listener.port?.rawValue
+            usingFixedPort = requestedPort != nil
         case .failed(let error), .waiting(let error):
             Self.log.error("Listener: \(error.localizedDescription, privacy: .public)")
+            if requestedPort != nil, case .posix(.EADDRINUSE) = error {
+                // Another app holds our port. Fall back right away (no retry loop: the fallback never asks for it).
+                usingFixedPort = false
+                startListener(preferFixedPort: false)
+                return
+            }
             listenerStatus = .failed(error.localizedDescription)
+            listeningPort = nil
             retryListener()
         default:
             break
         }
     }
 
+    /// Schedules at most one rebuild; `.waiting` followed by `.failed` doesn't stack two.
     private func retryListener() {
-        Task { [weak self] in
+        guard retryTask == nil else { return }
+        retryTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(3))
-            self?.startListener()
+            guard !Task.isCancelled, let self else { return }
+            self.retryTask = nil
+            self.startListener()
+        }
+    }
+
+    /// While on an ephemeral port, periodically check whether the fixed port came free and move back to it.
+    /// Probing with a plain bind first avoids flapping the Bonjour advertisement while the port is still taken,
+    /// and we only move while no phone is connected so nobody gets dropped.
+    private func reclaimFixedPortIfFree() {
+        guard !usingFixedPort, listenerStatus == .advertising, sessions.isEmpty,
+              Date.now.timeIntervalSince(lastPortReclaimAttempt) >= 55 else { return }
+        lastPortReclaimAttempt = .now
+        guard NetworkInfo.isTCPPortFree(ProtocolInfo.defaultPort) else { return }
+        Self.log.info("Port \(ProtocolInfo.defaultPort) is free again; moving the listener back to it")
+        startListener()
+    }
+
+    // MARK: Network info
+
+    /// Re-reads this Mac's Tailscale address (and MagicDNS name) off the main thread.
+    func refreshNetworkInfo() {
+        guard !isRefreshingNetwork else { return }
+        isRefreshingNetwork = true
+        Task { [weak self] in
+            let info = await Task.detached(priority: .utility) { NetworkInfo.tailscale() }.value
+            guard let self else { return }
+            self.isRefreshingNetwork = false
+            if self.tailscaleAddress != info.address { self.tailscaleAddress = info.address }
+            if self.tailscaleDNSName != info.dnsName { self.tailscaleDNSName = info.dnsName }
         }
     }
 
@@ -264,5 +353,80 @@ final class HostController {
             let catalog = apps.catalog()
             for session in connectedSessions { session.send(.apps(catalog)) }
         }
+    }
+}
+
+/// Best-effort discovery of how to reach this Mac from outside the local network. Safe to call off the main actor.
+nonisolated enum NetworkInfo {
+    struct Tailscale: Sendable {
+        var address: String?
+        var dnsName: String?
+    }
+
+    static func tailscale() -> Tailscale {
+        guard let address = tailscaleIPv4() else { return Tailscale() }
+        return Tailscale(address: address, dnsName: magicDNSName())
+    }
+
+    /// First IPv4 address in Tailscale's CGNAT range, 100.64.0.0/10.
+    static func tailscaleIPv4() -> String? {
+        var head: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&head) == 0, let first = head else { return nil }
+        defer { freeifaddrs(head) }
+        var found: String?
+        for pointer in sequence(first: first, next: { $0.pointee.ifa_next }) {
+            let entry = pointer.pointee
+            guard let sockaddr = entry.ifa_addr, sockaddr.pointee.sa_family == UInt8(AF_INET),
+                  entry.ifa_flags & UInt32(IFF_UP) != 0 else { continue }
+            let address = sockaddr.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { $0.pointee.sin_addr }
+            let octets = withUnsafeBytes(of: address.s_addr) { Array($0) } // Network byte order.
+            guard octets[0] == 100, octets[1] & 0xC0 == 64 else { continue }
+            found = octets.map(String.init).joined(separator: ".")
+            if String(cString: entry.ifa_name).hasPrefix("utun") { break } // Prefer the Tailscale tunnel.
+        }
+        return found
+    }
+
+    /// Asks the Tailscale app's CLI for this device's MagicDNS name, giving up after a couple of seconds.
+    static func magicDNSName() -> String? {
+        let cli = URL(fileURLWithPath: "/Applications/Tailscale.app/Contents/MacOS/Tailscale")
+        guard FileManager.default.isExecutableFile(atPath: cli.path) else { return nil }
+        let process = Process()
+        process.executableURL = cli
+        process.arguments = ["status", "--json"]
+        let output = Pipe()
+        process.standardOutput = output
+        process.standardError = FileHandle.nullDevice
+        process.standardInput = FileHandle.nullDevice
+        do { try process.run() } catch { return nil }
+        let timeout = DispatchWorkItem { if process.isRunning { process.terminate() } }
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 3, execute: timeout)
+        let data = output.fileHandleForReading.readDataToEndOfFile() // Drains as it goes; ends when the CLI exits.
+        timeout.cancel()
+        process.waitUntilExit()
+        guard process.terminationStatus == 0,
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let me = json["Self"] as? [String: Any],
+              var name = me["DNSName"] as? String else { return nil }
+        while name.hasSuffix(".") { name.removeLast() }
+        return name.isEmpty ? nil : name
+    }
+
+    /// Whether a TCP listener could bind `port` on all interfaces right now (dual-stack, like NWListener).
+    static func isTCPPortFree(_ port: UInt16) -> Bool {
+        let fd = socket(AF_INET6, SOCK_STREAM, IPPROTO_TCP)
+        guard fd >= 0 else { return false }
+        defer { close(fd) }
+        var off: Int32 = 0
+        setsockopt(fd, IPPROTO_IPV6, IPV6_V6ONLY, &off, socklen_t(MemoryLayout<Int32>.size))
+        var address = sockaddr_in6()
+        address.sin6_len = UInt8(MemoryLayout<sockaddr_in6>.size)
+        address.sin6_family = sa_family_t(AF_INET6)
+        address.sin6_port = port.bigEndian
+        address.sin6_addr = in6addr_any
+        let result = withUnsafePointer(to: &address) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in6>.size)) }
+        }
+        return result == 0
     }
 }

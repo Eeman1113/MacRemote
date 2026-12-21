@@ -50,6 +50,8 @@ struct MenuContentView: View {
                 }
             }
 
+            remoteAccessSection
+
             Toggle(isOn: $host.allowPairing) {
                 Label("Allow New Phones to Pair", systemImage: "plus.circle")
             }
@@ -76,6 +78,41 @@ struct MenuContentView: View {
         }
         .padding(16)
         .frame(width: 340)
+        .onAppear { host.refreshNetworkInfo() }
+    }
+
+    private var remoteAccessSection: some View {
+        let port = ProtocolInfo.defaultPort
+        return section("Connect from Anywhere") {
+            if let address = host.tailscaleAddress {
+                if let name = host.tailscaleDNSName {
+                    AddressRow(symbol: "globe", value: name, detail: "Tailscale name")
+                }
+                AddressRow(symbol: "network", value: address, detail: "Tailscale IP · port \(port)")
+                Text("On your phone: Macs › Add Mac by Address. Both devices need Tailscale on.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                Label("Port \(port)", systemImage: "network")
+                    .font(.callout.weight(.medium))
+                Text("Install Tailscale on this Mac and your phone to control it from anywhere.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if !host.usingFixedPort {
+                Label {
+                    Text("Port \(port) is in use by another app; connecting by address won’t work until it’s free.")
+                        .fixedSize(horizontal: false, vertical: true)
+                } icon: {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                }
+                .font(.caption)
+                .foregroundStyle(.orange)
+                .padding(.top, 2)
+            }
+        }
     }
 
     private var header: some View {
@@ -162,6 +199,47 @@ private struct DeviceRow<Actions: View>: View {
             .buttonStyle(.borderless)
             .menuIndicator(.hidden)
             .fixedSize()
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+/// A copyable address (MagicDNS name or IP) in the "Connect from Anywhere" section.
+private struct AddressRow: View {
+    let symbol: String
+    let value: String
+    let detail: String
+    @State private var copied = false
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: symbol)
+                .font(.title3)
+                .foregroundStyle(.secondary)
+                .frame(width: 24)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(value)
+                    .font(.callout.weight(.medium).monospaced())
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .textSelection(.enabled)
+                Text(detail).font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 4)
+            Button {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(value, forType: .string)
+                copied = true
+                Task {
+                    try? await Task.sleep(for: .seconds(1.5))
+                    copied = false
+                }
+            } label: {
+                Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                    .contentTransition(.symbolEffect(.replace))
+            }
+            .buttonStyle(.borderless)
+            .help("Copy \(value)")
         }
         .padding(.vertical, 2)
     }
