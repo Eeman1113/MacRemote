@@ -9,43 +9,111 @@ It doesn't use the cloud, an account or a subscription. Control traffic stays on
 | **MacRemote** (iOS 26.1+) | The remote. It has Media, Trackpad, Keyboard, Controls (volume, brightness, lock, sleep, apps) and Macs tabs. |
 | **MacRemoteKit** | A shared Swift package with the wire protocol, pairing and session crypto, framing and the command router. It has 38 tests. |
 
-## 1. Install the Mac app (DMG)
-1. Download `MacRemoteHost-x.y.z.dmg` from [Releases](https://github.com/Eeman1113/MacRemote/releases).
-2. Open it and drag **MacRemote Host** into **Applications**.
-3. The app is ad-hoc signed and not notarized. On first launch, right-click it, choose **Open**, then click **Open** again. If macOS still blocks it, go to System Settings › Privacy & Security and click **Open Anyway**.
-4. A remote icon appears in the menu bar. Click it and choose **Open Accessibility Settings**, then enable MacRemote Host. Media keys, the trackpad, the keyboard and lock all need this permission.
-5. The first time track info is read, macOS asks for Automation access to Music, Spotify, Safari or Chrome. Allow it. For YouTube, enable JavaScript from Apple Events in the browser (Safari: Develop menu; Chrome: View › Developer).
+## What you need
+- A Mac running **macOS 26 (Tahoe) or newer**
+- An iPhone running **iOS 26.1 or newer**, plus a USB cable
+- **Xcode 26 or newer** on the Mac (free from the Mac App Store), needed to put the app on your iPhone
+- A free **Apple ID**
+- The iPhone and the Mac on the **same Wi-Fi network**
 
-## 2. Build and install the iPhone app (free Apple ID works)
-Apple doesn't allow sideloading an iOS app without signing, so you build it yourself with Xcode:
+There are two apps: **MacRemote Host** runs on the Mac, and **MacRemote** runs on the iPhone. Set up the Mac first.
 
-1. Install **Xcode 26 or newer** from the Mac App Store, and open it once to install its components.
-2. Clone the repo:
+---
+
+## Part A — Set up the Mac
+
+### A1. Install MacRemote Host
+1. Go to [Releases](https://github.com/Eeman1113/MacRemote/releases) and download the newest `MacRemoteHost-x.y.z.dmg`.
+2. Double-click the DMG and drag **MacRemote Host** onto the **Applications** folder.
+3. Open **Applications**, **right-click** MacRemote Host, choose **Open**, then click **Open** again.
+   The app isn't notarized by Apple, so a normal double-click is blocked the first time. If macOS still refuses, go to System Settings › Privacy & Security, scroll down and click **Open Anyway**.
+4. A **remote icon** appears in the menu bar at the top right. The app has no Dock icon; it lives in the menu bar.
+
+### A2. Allow Accessibility (required)
+This lets the app press media keys and move the pointer. Without it, the trackpad, keyboard, play/pause and lock don't work.
+1. Click the remote icon in the menu bar, then **Open Accessibility Settings**.
+2. In System Settings › Privacy & Security › Accessibility, turn on **MacRemote Host**.
+   - If it isn't listed: click **+**, go to **Applications**, choose **MacRemote Host**, and click **Open**. Then turn it on.
+3. Click the menu-bar icon again. The orange **"Accessibility access needed"** card should be gone.
+   - **Still showing?** Select MacRemote Host in the list, click **−** to remove it, then add it again with **+** and turn it on. This happens after installing a new version over an old one.
+
+### A3. (Optional) Open at login
+In the menu bar, click **Settings…** › **General** and turn on **Open at Login**.
+
+### A4. (Optional) Show what's playing on YouTube
+Play/pause/next work in any app without this. These steps add the **title, artwork and timeline** for YouTube:
+- **Chrome:** in the menu bar, go to **View › Developer › Allow JavaScript from Apple Events** and make sure it's checked.
+- **Safari:** in the menu bar, go to **Safari › Settings › Advanced** and turn on **Show features for web developers**. Then go to **Develop › Developer Settings** and turn on **Allow JavaScript from Apple Events**.
+- The first time it runs, macOS asks *"MacRemote Host wants to control Google Chrome / Safari / Music / Spotify"*. Click **OK** each time.
+  If you clicked **Don't Allow** by mistake, go to System Settings › Privacy & Security › Automation › MacRemote Host and turn the app back on.
+
+---
+
+## Part B — Put the app on your iPhone
+Apple doesn't let anyone install an iPhone app outside the App Store without signing it, so you build it with your own free Apple ID. It takes about 10 minutes the first time.
+
+### B1. Get the code and open it in Xcode
+1. Install **Xcode** from the Mac App Store and open it once. Let it install its extra components, and when asked, also install the **iOS platform**.
+2. Open **Terminal** and run:
    ```sh
    git clone https://github.com/Eeman1113/MacRemote.git
    cd MacRemote
    open MacRemote.xcodeproj
    ```
-   The project file is committed. If you change `project.yml`, regenerate it with `brew install xcodegen && xcodegen generate`.
-3. In Xcode, go to **Settings › Accounts**, click **+**, and sign in with your Apple ID. A free account is enough.
-4. In the project navigator, select **MacRemote**. Select the **MacRemote** target, open **Signing & Capabilities**, and pick your **Team**.
-   - If Xcode says the bundle ID is taken, change `com.eeman1113.macremote` to something unique, for example `com.yourname.macremote`.
-5. Connect your iPhone with a cable and tap **Trust** on the phone.
-6. Turn on **Developer Mode** on the iPhone: Settings › Privacy & Security › Developer Mode › On. The phone restarts and asks you to confirm.
-   (If you don't see the option, connect the phone to Xcode once and it will appear.)
-7. In the Xcode toolbar, choose the **MacRemote** scheme and your iPhone as the destination, then press **⌘R**.
-8. The first time, iOS blocks the app. On the iPhone, go to Settings › General › VPN & Device Management, tap your developer certificate, and tap **Trust**. Then run the app again.
-9. When the app asks for **Local Network** access, allow it.
-   > With a free Apple ID, the app expires after 7 days. Press ⌘R again to reinstall it.
 
-## 3. Pair
-1. Make sure the iPhone and the Mac are on the same Wi-Fi. Peer-to-peer AWDL also works.
-2. In the iPhone app, open the **Macs** tab and tap your Mac.
-3. Both screens show the same 6-digit code. Tap **Codes Match** on the iPhone and **Pair** on the Mac.
-4. After that, the phone reconnects automatically. You can revoke a phone from the Mac's menu bar under Trusted iPhones.
+### B2. Sign in and choose your team
+1. In Xcode, go to **Xcode › Settings… › Accounts**, click **+** › **Apple ID**, and sign in.
+2. In the left sidebar, click the blue **MacRemote** project at the top.
+3. Under **TARGETS**, select **MacRemote** (the iPhone app) and open the **Signing & Capabilities** tab.
+4. Make sure **Automatically manage signing** is checked, then set **Team** to *"Your Name (Personal Team)"*.
+5. If you see **"Failed to register bundle identifier"**, change **Bundle Identifier** to something unique, such as `com.yourname.macremote`.
+
+### B3. Prepare the iPhone
+1. Plug the iPhone into the Mac with the cable. Unlock it and tap **Trust This Computer**, then enter your passcode.
+2. On the iPhone, go to **Settings › Privacy & Security › Developer Mode** (it's at the very bottom), turn it **On**, and tap **Restart**. After the restart, tap **Turn On** and enter your passcode.
+   - If **Developer Mode** isn't in the list, do step B4 once. The option appears after Xcode first talks to the phone.
+
+### B4. Install
+1. At the top of the Xcode window, set the scheme to **MacRemote** and the device to **your iPhone's name** (not a simulator).
+2. Press **⌘R**, or click the ▶︎ button. The first build takes a minute or two.
+3. If Xcode says *"Could not launch… untrusted developer"*: on the iPhone, go to **Settings › General › VPN & Device Management**, tap your Apple ID under *Developer App*, and tap **Trust**. Then press **⌘R** again.
+4. The app opens on the iPhone. When it asks to **find devices on your local network**, tap **Allow**.
+
+> **Free Apple ID limit:** the app stops opening after **7 days**. To fix it, plug the phone in and press **⌘R** again. Your pairing is kept.
+
+---
+
+## Part C — Pair the iPhone with the Mac (one time)
+1. Make sure MacRemote Host is running (the remote icon is in the menu bar) and both devices are on the same Wi-Fi.
+2. On the iPhone, open MacRemote and tap the **Macs** tab. Your Mac appears under **Nearby**.
+3. Tap your Mac's name. A **6-digit code** appears on the iPhone, and a **Pair** window with the same code pops up on the Mac.
+4. Check the two codes match. Tap **Codes Match** on the iPhone, then click **Pair** on the Mac.
+5. Done. The app switches to the **Media** tab. From now on it reconnects by itself whenever you open it.
+
+**Optional:** under **Macs › This iPhone › Name**, rename the phone. iOS only tells apps "iPhone". The Mac lists the phone under **Trusted iPhones**, and you can remove it there at any time.
+
+---
+
+## Troubleshooting
+| Problem | Fix |
+|---|---|
+| The Mac doesn't appear in the **Macs** tab | Check both devices are on the same Wi-Fi and the menu-bar icon is there. On the iPhone, check **Settings › Privacy & Security › Local Network › MacRemote** is on. Some guest or office networks block device discovery; try a home network or a personal hotspot. |
+| Buttons work but nothing happens on the Mac | Accessibility isn't really granted. Redo step **A2**, including removing the app with **−** and adding it again. |
+| YouTube doesn't show on the Media tab | Do step **A4** for your browser. The YouTube video must be open in a tab; any window works. |
+| "Pairing is turned off on this Mac" | In the menu bar, turn on **Allow New iPhones to Pair**. |
+| "This Mac doesn't trust this iPhone anymore" | The phone was removed on the Mac. Tap the Mac again on the iPhone to pair again. |
+| The app won't open on the iPhone after a week | This is the free Apple ID limit. Plug the phone in and press **⌘R** in Xcode. |
 
 ## Building the Mac app from source
-Open `MacRemote.xcodeproj`, choose the **MacRemoteHost** scheme, then **My Mac**, and press ⌘R. To run the package tests: `cd Packages/MacRemoteKit && swift test`.
+1. In Xcode, select the **MacRemoteHost** target, open **Signing & Capabilities**, and set **Team** to your Personal Team.
+   A stable signing identity lets macOS remember the Accessibility permission between builds.
+2. Choose the **MacRemoteHost** scheme and **My Mac**, then press **⌘R**.
+
+To run the package tests: `cd Packages/MacRemoteKit && swift test`.
+If you edit `project.yml`, regenerate the project with `brew install xcodegen && xcodegen generate`.
+
+## Android?
+**Not yet.** Only the iPhone app exists today. The Mac side is ready for it, though: the protocol only uses standard building blocks — Bonjour/mDNS, TCP, JSON, X25519, HKDF-SHA256, HMAC-SHA256 and ChaCha20-Poly1305 — that all exist on Android (`NsdManager`, Tink or BouncyCastle). An Android remote written in Kotlin and Jetpack Compose could pair with and control the same MacRemote Host without any changes on the Mac. Contributions are welcome; `Packages/MacRemoteKit` is the reference implementation.
 
 ## Security design
 - **Pairing:** X25519 with a commit-then-reveal step and a 6-digit short authentication string that both users confirm. A man-in-the-middle attacker has a 1-in-10⁶ chance per attempt. Neither device trusts the other until both users confirm.
