@@ -21,6 +21,7 @@ class RemoteSettings(context: Context) {
     )
     private var _naturalScrolling by mutableStateOf(prefs.getBoolean(KEY_NATURAL_SCROLLING, true))
     private var _haptics by mutableStateOf(prefs.getBoolean(KEY_HAPTICS, true))
+    private var _swipeBetweenPages by mutableStateOf(prefs.getBoolean(KEY_SWIPE_BETWEEN_PAGES, true))
 
     /** Pointer gain multiplier, [POINTER_SPEED_RANGE]. */
     var pointerSpeed: Float
@@ -49,11 +50,21 @@ class RemoteSettings(context: Context) {
             prefs.edit().putBoolean(KEY_HAPTICS, value).apply()
         }
 
+    /** A fast two-finger horizontal swipe goes Back / Forward, like "Swipe between pages" on a Mac. */
+    var swipeBetweenPages: Boolean
+        get() = _swipeBetweenPages
+        set(value) {
+            if (value == _swipeBetweenPages) return
+            _swipeBetweenPages = value
+            prefs.edit().putBoolean(KEY_SWIPE_BETWEEN_PAGES, value).apply()
+        }
+
     companion object {
         const val PREFS_NAME = "settings"
         const val KEY_POINTER_SPEED = "pointerSpeed"
         const val KEY_NATURAL_SCROLLING = "naturalScrolling"
         const val KEY_HAPTICS = "haptics"
+        const val KEY_SWIPE_BETWEEN_PAGES = "swipeBetweenPages"
         const val DEFAULT_POINTER_SPEED = 1.6f
         val POINTER_SPEED_RANGE = 0.6f..3.5f
     }

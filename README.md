@@ -84,6 +84,8 @@ Apple doesn't let anyone install an iPhone app outside the App Store without sig
 
 ---
 
+> **Without Xcode:** each release also has an unsigned `MacRemote-x.y.z.ipa`. Install it with [Sideloadly](https://sideloadly.io) or [AltStore](https://altstore.io), which sign it with your own Apple ID. The same 7-day limit applies; reinstall to renew it.
+
 ## Part C — Pair the iPhone with the Mac (one time)
 1. Make sure MacRemote Host is running (the remote icon is in the menu bar) and both devices are on the same Wi-Fi.
 2. On the iPhone, open MacRemote and tap the **Macs** tab. Your Mac appears under **Nearby**.
@@ -94,6 +96,25 @@ Apple doesn't let anyone install an iPhone app outside the App Store without sig
 **Optional:** under **Macs › This iPhone › Name**, rename the phone. iOS only tells apps "iPhone". The Mac lists the phone under **Trusted Devices**, and you can remove it there at any time.
 
 ---
+
+## Trackpad gestures
+The Trackpad tab on the iPhone and Android apps works like a MacBook trackpad:
+
+| On the phone | On the Mac |
+|---|---|
+| Tap / double-tap | Click / double-click |
+| Two-finger tap | Right-click |
+| Two fingers up/down/sideways | Scroll, with momentum |
+| Pinch / spread two fingers | Zoom out / in (⌘− / ⌘=) |
+| Two-finger fast swipe right / left | Back / Forward (turn off in Macs › Swipe Between Pages) |
+| Three-finger tap | Look Up, like a force click (⌃⌘D) |
+| Three or four fingers up | Mission Control |
+| Three or four fingers down | App Exposé |
+| Three or four fingers left / right | Switch Spaces and full-screen apps |
+| Spread four fingers | Show Desktop |
+| Touch and hold, then move | Drag |
+
+System gestures use the Mac's keyboard shortcuts. If one does nothing, check it's turned on in System Settings › Keyboard › Keyboard Shortcuts › Mission Control.
 
 ## Troubleshooting
 | Problem | Fix |

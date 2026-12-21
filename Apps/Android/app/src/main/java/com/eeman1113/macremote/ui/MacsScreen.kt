@@ -17,12 +17,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DirectionsRun
 import androidx.compose.material.icons.rounded.DirectionsWalk
@@ -31,6 +34,7 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.WifiOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -347,6 +351,7 @@ private fun SettingsSections(deviceName: String, onDeviceName: (String) -> Unit)
 
     var name by remember { mutableStateOf(deviceName) }
     var focused by remember { mutableStateOf(false) }
+    var showGestures by remember { mutableStateOf(false) }
 
     // Follow external changes while the field isn't being edited.
     LaunchedEffect(deviceName) { if (!focused) name = deviceName }
@@ -429,11 +434,19 @@ private fun SettingsSections(deviceName: String, onDeviceName: (String) -> Unit)
                 settings.naturalScrolling = it
             }
             RowDivider()
+            SwitchRow("Swipe Between Pages", settings.swipeBetweenPages) {
+                haptics.selection()
+                settings.swipeBetweenPages = it
+            }
+            RowDivider()
             SwitchRow("Haptics", settings.haptics) {
                 settings.haptics = it
                 haptics.selection() // fires only when turning on
             }
+            RowDivider()
+            NavigationRow("Trackpad Gestures") { showGestures = true }
         }
+        if (showGestures) GesturesDialog(onDismiss = { showGestures = false })
 
         HelpSection()
 
@@ -472,6 +485,71 @@ private fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Un
             ),
         )
     }
+}
+
+@Composable
+private fun NavigationRow(title: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Every trackpad gesture and what it does on the Mac. */
+private val GESTURE_GUIDE = listOf(
+    "Tap" to "Click",
+    "Double tap" to "Double-click",
+    "Touch and hold, then move" to "Drag",
+    "Two-finger tap" to "Right-click",
+    "Two fingers move" to "Scroll",
+    "Pinch with two fingers" to "Zoom in or out",
+    "Swipe left or right with two fingers" to "Back / Forward",
+    "Three-finger tap" to "Look up",
+    "Swipe up with three or four fingers" to "Mission Control",
+    "Swipe down with three or four fingers" to "App Exposé",
+    "Swipe left or right with three or four fingers" to "Switch Spaces",
+    "Spread four fingers apart" to "Show Desktop",
+)
+
+@Composable
+private fun GesturesDialog(onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
+        title = { Text("Trackpad Gestures") },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                for ((gesture, action) in GESTURE_GUIDE) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(gesture, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                        Text(
+                            action,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.End,
+                            modifier = Modifier.weight(0.8f),
+                        )
+                    }
+                }
+                Text(
+                    "System gestures use your Mac’s keyboard shortcuts (System Settings › Keyboard › Keyboard Shortcuts › Mission Control). If one doesn’t work, check that shortcut is turned on.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+        },
+    )
 }
 
 /** Lets testers send their diagnostic log to the developer. */

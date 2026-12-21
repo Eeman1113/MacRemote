@@ -6,6 +6,7 @@ enum RemoteSettings {
     static let naturalScrolling = "naturalScrolling"
     static let tapToClick = "tapToClick"
     static let haptics = "haptics"
+    static let swipeBetweenPages = "swipeBetweenPages"
 
     static let defaultPointerSpeed = 1.6
 }

@@ -137,6 +137,7 @@ private struct SettingsSection: View {
     @AppStorage(RemoteSettings.pointerSpeed) private var speed = RemoteSettings.defaultPointerSpeed
     @AppStorage(RemoteSettings.naturalScrolling) private var naturalScrolling = true
     @AppStorage(RemoteSettings.haptics) private var haptics = true
+    @AppStorage(RemoteSettings.swipeBetweenPages) private var swipeBetweenPages = true
 
     var body: some View {
         @Bindable var client = client
@@ -159,13 +160,81 @@ private struct SettingsSection: View {
                 }
             }
             Toggle("Natural Scrolling", isOn: $naturalScrolling)
+            Toggle("Swipe Between Pages", isOn: $swipeBetweenPages)
             Toggle("Haptics", isOn: $haptics)
+            NavigationLink {
+                TrackpadGesturesView()
+            } label: {
+                Label("Trackpad Gestures", systemImage: "hand.draw")
+            }
         }
         Section {
             Label("Control traffic never leaves your local network and is end-to-end encrypted.", systemImage: "lock.shield.fill")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }
+    }
+}
+
+/// Reference list of every trackpad gesture and what it does on the Mac.
+private struct TrackpadGesturesView: View {
+    private struct Gesture: Identifiable {
+        let symbol: String
+        let gesture: String
+        let action: String
+        var id: String { gesture }
+    }
+
+    private let pointer: [Gesture] = [
+        Gesture(symbol: "hand.point.up.left", gesture: "Move one finger", action: "Move the pointer"),
+        Gesture(symbol: "hand.tap", gesture: "Tap", action: "Click (tap twice to double-click)"),
+        Gesture(symbol: "hand.tap.fill", gesture: "Two-finger tap", action: "Right-click"),
+        Gesture(symbol: "hand.draw", gesture: "Touch and hold, then move", action: "Drag"),
+        Gesture(symbol: "arrow.up.and.down.and.arrow.left.and.right", gesture: "Two-finger move", action: "Scroll"),
+        Gesture(symbol: "plus.magnifyingglass", gesture: "Pinch with two fingers", action: "Zoom in or out"),
+        Gesture(symbol: "arrow.left.arrow.right", gesture: "Swipe left or right with two fingers",
+                action: "Swipe between pages (Back / Forward)"),
+        Gesture(symbol: "text.magnifyingglass", gesture: "Three-finger tap", action: "Look up"),
+        Gesture(symbol: "hand.point.up.braille", gesture: "Press firmly (3D Touch iPhones)", action: "Force click / look up"),
+    ]
+
+    private let system: [Gesture] = [
+        Gesture(symbol: "rectangle.3.group", gesture: "Swipe up with three or four fingers", action: "Mission Control"),
+        Gesture(symbol: "rectangle.stack", gesture: "Swipe down with three or four fingers", action: "App Exposé"),
+        Gesture(symbol: "rectangle.lefthalf.inset.filled.arrow.left", gesture: "Swipe left or right with three or four fingers",
+                action: "Move between Spaces and full-screen apps"),
+        Gesture(symbol: "macwindow.on.rectangle", gesture: "Spread four fingers", action: "Show Desktop"),
+    ]
+
+    var body: some View {
+        List {
+            Section("Point & Click, Scroll & Zoom") {
+                ForEach(pointer) { row($0) }
+            }
+            Section {
+                ForEach(system) { row($0) }
+            } header: {
+                Text("More Gestures")
+            } footer: {
+                Text("System gestures use your Mac’s keyboard shortcuts (System Settings › Keyboard › Keyboard Shortcuts › Mission Control). If one doesn’t work, check that shortcut is turned on.")
+            }
+        }
+        .navigationTitle("Trackpad Gestures")
+        .navigationBarTitleDisplayMode(.inline)
+        .scrollContentBackground(.hidden)
+        .remoteBackground()
+    }
+
+    private func row(_ gesture: Gesture) -> some View {
+        Label {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(gesture.gesture)
+                Text(gesture.action).font(.callout).foregroundStyle(.secondary)
+            }
+        } icon: {
+            Image(systemName: gesture.symbol).foregroundStyle(.tint)
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 

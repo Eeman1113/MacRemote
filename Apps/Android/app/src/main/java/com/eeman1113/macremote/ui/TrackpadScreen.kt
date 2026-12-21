@@ -21,10 +21,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Mouse
 import androidx.compose.material.icons.rounded.OpenWith
 import androidx.compose.material.icons.rounded.PanTool
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material.icons.rounded.ViewCarousel
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -92,7 +93,7 @@ fun TrackpadScreen(contentPadding: PaddingValues, onChooseMac: () -> Unit) {
                 .fillMaxWidth()
                 .glass(RoundedCornerShape(36.dp), tint)
                 .trackpadGestures(onDragChange = { isDragging = it })
-                .semantics { contentDescription = "Trackpad. Move one finger to move the pointer. Tap to click." },
+                .semantics { contentDescription = "Trackpad. Move one finger to move the pointer. Tap to click. Two fingers scroll or pinch to zoom. Three fingers swipe for Mission Control and Spaces." },
             contentAlignment = Alignment.Center,
         ) {
             TrackpadHints(isDragging)
@@ -135,10 +136,14 @@ private fun TrackpadHints(isDragging: Boolean) {
                     scaleY = bounce.value
                 },
         )
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Hint(Icons.Rounded.TouchApp, "Tap to click")
-            Hint(Icons.Rounded.Mouse, "Two-finger tap to right-click")
-            Hint(Icons.Rounded.OpenWith, "Two fingers to scroll")
+        Column(
+            modifier = Modifier.padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Hint(Icons.Rounded.TouchApp, "Tap to click · Two fingers to right-click")
+            Hint(Icons.Rounded.OpenWith, "Two fingers to scroll · Pinch to zoom")
+            Hint(Icons.Rounded.ViewCarousel, "Three fingers: swipe for Mission Control & Spaces")
+            Hint(Icons.Rounded.Search, "Three-finger tap to look up")
             Hint(Icons.Rounded.PanTool, "Touch and hold, then move to drag")
         }
     }
@@ -240,9 +245,21 @@ private class TrackpadEngine(private val client: RemoteClient) {
         value.coerceIn(-ProtocolInfo.MAX_POINTER_DELTA, ProtocolInfo.MAX_POINTER_DELTA)
 }
 
-private enum class GestureMode { UNDECIDED, MOVE, SCROLL, DRAG, DONE }
+private enum class GestureMode {
+    UNDECIDED,
+    MOVE,
+    /** Two fingers down after the pointer moved: pinch or scroll still undecided, and no tap on lift. */
+    TWO_FINGER_PENDING,
+    SCROLL,
+    PINCH,
+    DRAG,
+    /** Three or more fingers: system gestures only, until every finger lifts. */
+    MULTI,
+    DONE,
+}
 
 private const val TAP_SLOP_DP = 8f
+private const val TWO_FINGER_TAP_SLOP_DP = 16f
 private const val LONG_PRESS_MS = 350L
 private const val TWO_FINGER_TAP_MAX_MS = 500L
 private const val SCROLL_GAIN = 1.6
@@ -284,6 +301,7 @@ private fun Modifier.trackpadGestures(onDragChange: (Boolean) -> Unit): Modifier
             val downTime = first.uptimeMillis
             val speed = settings.pointerSpeed.toDouble()
             val scrollDirection = if (settings.naturalScrolling) 1.0 else -1.0
+            val swipeBetweenPages = settings.swipeBetweenPages
 
             var mode = GestureMode.UNDECIDED
             var maxPointers = 1
@@ -295,12 +313,41 @@ private fun Modifier.trackpadGestures(onDragChange: (Boolean) -> Unit): Modifier
             var scrollPointerCount = 0
             var lastScrollSample = 0L
 
+            val twoFinger = TwoFingerClassifier()
+            var twoFingerIds: Set<PointerId> = emptySet()
+            val pinch = PinchZoomAccumulator()
+            val scrollSwipe = ScrollSwipeTracker()
+            val multi = MultiFingerClassifier()
+
+            fun perform(action: TrackpadAction) {
+                engine.flush()
+                engine.send(action.command)
+            }
+
+            fun zoomSteps(steps: Int) {
+                val action = if (steps > 0) TrackpadAction.ZOOM_IN else TrackpadAction.ZOOM_OUT
+                repeat(abs(steps)) {
+                    haptics.light()
+                    perform(action)
+                }
+            }
+
+            fun releaseDrag() {
+                engine.flush()
+                dragCallback[0](false)
+                engine.send(RemoteCommand.Button(MouseButton.LEFT, ButtonAction.UP))
+            }
+
             fun startDrag() {
                 mode = GestureMode.DRAG
                 haptics.medium()
                 dragCallback[0](true)
                 engine.flush()
                 engine.send(RemoteCommand.Button(MouseButton.LEFT, ButtonAction.DOWN))
+            }
+
+            fun fingersDp(pressed: List<PointerInputChange>): List<Finger> = pressed.map {
+                Finger(it.id.value, it.position.x / pxPerDp.toDouble(), it.position.y / pxPerDp.toDouble())
             }
 
             fun sampleScroll(pressed: List<PointerInputChange>, time: Long) {
@@ -317,9 +364,56 @@ private fun Modifier.trackpadGestures(onDragChange: (Boolean) -> Unit): Modifier
                 // Hand off to a decaying momentum scroll, like a real trackpad.
                 if (liftTime - lastScrollSample > 80) return // fingers had stopped before lifting
                 val v = scrollTracker.calculateVelocity()
+                if (swipeBetweenPages) {
+                    val swipe = scrollSwipe.pageSwipe(v.x / pxPerDp.toDouble())
+                    if (swipe != null) {
+                        engine.stopMomentum()
+                        haptics.medium()
+                        perform(swipe)
+                        return
+                    }
+                }
                 engine.momentumX = v.x / pxPerDp * SCROLL_GAIN * scrollDirection
                 engine.momentumY = v.y / pxPerDp * SCROLL_GAIN * scrollDirection
                 if (hypot(engine.momentumX, engine.momentumY) < 15.0) engine.stopMomentum()
+            }
+
+            /** Two fingers, pinch or scroll not yet decided: classify from the first ~12 dp. */
+            fun classifyTwoFingers(pressed: List<PointerInputChange>, time: Long) {
+                val c = centroid(pressed) / pxPerDp
+                val distance = ((pressed[0].position - pressed[1].position).getDistance() / pxPerDp).toDouble()
+                val ids = pressed.mapTo(HashSet()) { it.id }
+                if (ids != twoFingerIds) {
+                    twoFingerIds = ids
+                    twoFinger.reset(distance, c.x.toDouble(), c.y.toDouble())
+                }
+                sampleScroll(pressed, time)
+                when (twoFinger.update(distance, c.x.toDouble(), c.y.toDouble())) {
+                    TwoFingerClassifier.Decision.PINCH -> {
+                        mode = GestureMode.PINCH
+                        pinch.begin(twoFinger.startDistance)
+                        val steps = pinch.update(distance)
+                        if (steps != 0) zoomSteps(steps)
+                    }
+                    TwoFingerClassifier.Decision.SCROLL -> {
+                        mode = GestureMode.SCROLL
+                        scrollSwipe.reset()
+                        // The travel spent deciding still scrolls.
+                        scrollSwipe.add(twoFinger.travelX, twoFinger.travelY)
+                        engine.addScroll(
+                            twoFinger.travelX * SCROLL_GAIN * scrollDirection,
+                            twoFinger.travelY * SCROLL_GAIN * scrollDirection,
+                        )
+                    }
+                    TwoFingerClassifier.Decision.UNDECIDED -> Unit
+                }
+            }
+
+            fun enterMulti(pressed: List<PointerInputChange>) {
+                if (mode == GestureMode.DRAG) releaseDrag() else engine.flush()
+                engine.stopMomentum()
+                mode = GestureMode.MULTI
+                multi.update(fingersDp(pressed))
             }
 
             try {
@@ -356,7 +450,9 @@ private fun Modifier.trackpadGestures(onDragChange: (Boolean) -> Unit): Modifier
                             GestureMode.UNDECIDED -> {
                                 val elapsed = eventTime - downTime
                                 val button = if (maxPointers >= 2) MouseButton.RIGHT else MouseButton.LEFT
-                                if (maxPointers == 1 || elapsed < TWO_FINGER_TAP_MAX_MS) {
+                                val isTap = maxPointers == 1 ||
+                                    (elapsed < TWO_FINGER_TAP_MAX_MS && maxDisplacementDp <= TWO_FINGER_TAP_SLOP_DP)
+                                if (isTap) {
                                     haptics.light()
                                     engine.stopMomentum()
                                     engine.flush()
@@ -365,21 +461,29 @@ private fun Modifier.trackpadGestures(onDragChange: (Boolean) -> Unit): Modifier
                             }
                             GestureMode.SCROLL -> endScroll(eventTime)
                             GestureMode.DRAG -> {
-                                engine.flush()
-                                dragCallback[0](false)
-                                engine.send(RemoteCommand.Button(MouseButton.LEFT, ButtonAction.UP))
+                                releaseDrag()
                                 mode = GestureMode.DONE
+                            }
+                            GestureMode.MULTI -> multi.finish(eventTime - downTime)?.let {
+                                haptics.medium()
+                                perform(it)
                             }
                             else -> Unit
                         }
                         break
                     }
 
+                    if (pressed.size >= 3 && mode != GestureMode.MULTI) {
+                        // Three or more fingers: stop pointer and scroll output, system gestures only.
+                        enterMulti(pressed)
+                        changes.forEach { it.consume() }
+                        continue
+                    }
+
                     when (mode) {
                         GestureMode.UNDECIDED -> {
                             if (pressed.size >= 2) {
-                                sampleScroll(pressed, eventTime)
-                                if (maxDisplacementDp > TAP_SLOP_DP) mode = GestureMode.SCROLL
+                                classifyTwoFingers(pressed, eventTime)
                             } else if (maxPointers == 1) {
                                 val change = pressed.first()
                                 moveTracker.addPosition(change.uptimeMillis, change.position)
@@ -392,9 +496,10 @@ private fun Modifier.trackpadGestures(onDragChange: (Boolean) -> Unit): Modifier
 
                         GestureMode.MOVE -> {
                             if (pressed.size >= 2) {
-                                // A second finger joined: switch to scrolling.
-                                mode = GestureMode.SCROLL
-                                sampleScroll(pressed, eventTime)
+                                // A second finger joined: pinch or scroll, decided from what comes next.
+                                mode = GestureMode.TWO_FINGER_PENDING
+                                engine.flush()
+                                classifyTwoFingers(pressed, eventTime)
                             } else {
                                 val change = pressed.first()
                                 if (change.id != trackedId || !change.previousPressed) {
@@ -414,6 +519,10 @@ private fun Modifier.trackpadGestures(onDragChange: (Boolean) -> Unit): Modifier
                             }
                         }
 
+                        GestureMode.TWO_FINGER_PENDING -> {
+                            if (pressed.size < 2) mode = GestureMode.DONE else classifyTwoFingers(pressed, eventTime)
+                        }
+
                         GestureMode.SCROLL -> {
                             if (pressed.size < 2) {
                                 // Down to one finger: the scroll ends, the rest of the touch is ignored.
@@ -422,10 +531,21 @@ private fun Modifier.trackpadGestures(onDragChange: (Boolean) -> Unit): Modifier
                             } else {
                                 val delta = averageDelta(pressed)
                                 sampleScroll(pressed, eventTime)
+                                scrollSwipe.add((delta.x / pxPerDp).toDouble(), (delta.y / pxPerDp).toDouble())
                                 engine.addScroll(
                                     delta.x / pxPerDp * SCROLL_GAIN * scrollDirection,
                                     delta.y / pxPerDp * SCROLL_GAIN * scrollDirection,
                                 )
+                            }
+                        }
+
+                        GestureMode.PINCH -> {
+                            if (pressed.size < 2) {
+                                mode = GestureMode.DONE
+                            } else {
+                                val distance = (pressed[0].position - pressed[1].position).getDistance() / pxPerDp
+                                val steps = pinch.update(distance.toDouble())
+                                if (steps != 0) zoomSteps(steps)
                             }
                         }
 
@@ -439,6 +559,11 @@ private fun Modifier.trackpadGestures(onDragChange: (Boolean) -> Unit): Modifier
                             trackedId = change.id
                         }
 
+                        GestureMode.MULTI -> multi.update(fingersDp(pressed))?.let {
+                            haptics.medium()
+                            perform(it)
+                        }
+
                         GestureMode.DONE -> Unit
                     }
                     changes.forEach { it.consume() }
@@ -447,9 +572,7 @@ private fun Modifier.trackpadGestures(onDragChange: (Boolean) -> Unit): Modifier
                 engine.touching = false
                 if (mode == GestureMode.DRAG) {
                     // Gesture cancelled mid-drag (e.g. the screen left composition): never leave the button down.
-                    engine.flush()
-                    dragCallback[0](false)
-                    engine.send(RemoteCommand.Button(MouseButton.LEFT, ButtonAction.UP))
+                    releaseDrag()
                 }
                 engine.requestFrames()
             }
