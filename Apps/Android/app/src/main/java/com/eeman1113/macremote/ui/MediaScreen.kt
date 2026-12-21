@@ -149,7 +149,7 @@ private fun NowPlayingContent(contentPadding: PaddingValues) {
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .padding(horizontal = 36.dp, vertical = 20.dp),
+                .padding(horizontal = if (state.artwork.isWide()) 20.dp else 36.dp, vertical = 20.dp),
             contentAlignment = Alignment.Center,
         ) {
             ArtworkView(artwork = state.artwork, isPlaying = track?.isPlaying ?: false)
@@ -190,14 +190,16 @@ private fun ArtworkView(artwork: ArtworkImage?, isPlaying: Boolean) {
         animationSpec = spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow),
         label = "artworkScale",
     )
-    val shape = RoundedCornerShape(28.dp)
+    // Video thumbnails (YouTube) are shown as a 16:9 card; album art stays square.
+    val isWide = artwork.isWide()
+    val shape = RoundedCornerShape(if (isWide) 22.dp else 28.dp)
     AnimatedContent(
         targetState = artwork,
         contentKey = { it?.id },
         transitionSpec = { fadeIn(tween(400)) togetherWith fadeOut(tween(400)) },
         label = "artwork",
         modifier = Modifier
-            .aspectRatio(1f)
+            .aspectRatio(if (isWide) 16f / 9f else 1f)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -249,7 +251,7 @@ private fun TrackInfo(track: NowPlaying?) {
                 title,
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
             )
@@ -428,3 +430,6 @@ fun VolumeControl(modifier: Modifier = Modifier) {
         }
     }
 }
+
+private fun ArtworkImage?.isWide(): Boolean =
+    this != null && bitmap.height > 0 && bitmap.width.toFloat() / bitmap.height > 1.2f
