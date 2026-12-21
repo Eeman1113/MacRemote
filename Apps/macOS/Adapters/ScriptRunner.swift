@@ -19,6 +19,13 @@ nonisolated final class ScriptRunner: @unchecked Sendable {
         var isPermissionDenied: Bool {
             if case .execution(-1743, _) = self { true } else { false }
         }
+
+        /// The browser's "Allow JavaScript from Apple Events" setting is off (Chrome: View › Developer; Safari: Develop menu).
+        var isBrowserJavaScriptDisabled: Bool {
+            guard case .execution(_, let message) = self else { return false }
+            return message.localizedCaseInsensitiveContains("JavaScript") &&
+                (message.localizedCaseInsensitiveContains("turned off") || message.localizedCaseInsensitiveContains("Allow JavaScript"))
+        }
     }
 
     private let queue = DispatchQueue(label: "com.eeman1113.macremote.applescript", qos: .userInitiated)

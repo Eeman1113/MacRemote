@@ -72,9 +72,12 @@ public struct HostState: Codable, Equatable, Sendable {
     public var nowPlaying: NowPlaying?
     public var frontmostBundleID: String?
     public var permissions: HostPermissions
+    /// Why a player the user may expect isn't showing (e.g. a browser setting). Optional for older hosts.
+    public var playerHint: String?
 
     public init(hostName: String, volume: Double? = nil, isMuted: Bool? = nil, nowPlaying: NowPlaying? = nil,
-                frontmostBundleID: String? = nil, permissions: HostPermissions) {
+                frontmostBundleID: String? = nil, permissions: HostPermissions, playerHint: String? = nil) {
+        self.playerHint = playerHint
         self.hostName = hostName
         self.volume = volume
         self.isMuted = isMuted
