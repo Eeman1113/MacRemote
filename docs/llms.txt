@@ -9,7 +9,7 @@ Tagline: "Remotely control your Mac from anywhere in your room."
 - Two parts: MacRemote Host, a menu-bar app for the Mac, and the MacRemote phone app.
 - Mac requirements: macOS 15 Sequoia or newer, Intel or Apple Silicon (universal download, plus an Intel-only build).
 - Phone requirements: iOS 26.1 or newer, or Android 8 or newer. Phone and Mac must be on the same Wi-Fi network.
-- Current version: 0.3.3. Price: free. License: MIT. Author: Eeman Majumder.
+- Current version: 0.3.4. Price: free. License: MIT. Author: Eeman Majumder.
 - Tabs: Media, Trackpad, Keyboard, Controls, Macs.
 - Media: now playing with artwork and seek for Spotify, Apple Music, and YouTube in Safari or Chrome. Play, pause and next work in any app via media keys.
 - Trackpad: tap to click, two-finger tap right-click, two-finger scroll with momentum, pinch zoom, two-finger swipe back/forward, three-finger tap Look Up, three or four fingers up for Mission Control, down for App Exposé, left/right to switch Spaces, spread four fingers for Show Desktop, touch and hold to drag.
