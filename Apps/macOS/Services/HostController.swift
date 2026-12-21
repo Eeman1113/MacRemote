@@ -191,7 +191,7 @@ final class HostController {
         try? trustStore.remove(id: peer.id)
         trustedDevices = trustStore.all()
         for session in sessions where session.peer?.id == peer.id {
-            session.send(.goodbye(reason: "This Mac no longer trusts this iPhone."))
+            session.send(.goodbye(reason: "This Mac no longer trusts this phone."))
             session.close()
         }
     }

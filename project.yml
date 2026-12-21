@@ -9,14 +9,14 @@ options:
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    MARKETING_VERSION: "0.2.0"
-    CURRENT_PROJECT_VERSION: "1"
+    MARKETING_VERSION: "0.3.1"
+    CURRENT_PROJECT_VERSION: "2"
     SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
     SWIFT_APPROACHABLE_CONCURRENCY: YES
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     DEAD_CODE_STRIPPING: YES
     # Set your team in Xcode (Signing & Capabilities) to run on a device.
-    DEVELOPMENT_TEAM: ""
+    DEVELOPMENT_TEAM: UQQFVJ4W9S
     CODE_SIGN_STYLE: Automatic
 packages:
   MacRemoteKit:

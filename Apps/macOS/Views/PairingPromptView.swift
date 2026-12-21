@@ -70,7 +70,7 @@ struct PairingPromptView: View {
                 Text("Pair “\(request.deviceName)”?")
                     .font(.title2.weight(.semibold))
                     .multilineTextAlignment(.center)
-                Text("Make sure this code matches the one on your iPhone.")
+                Text("Make sure this code matches the one on your phone.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -78,7 +78,7 @@ struct PairingPromptView: View {
 
             CodeDigits(code: request.code)
 
-            Text("A paired iPhone can control this Mac’s media, pointer and keyboard. You can revoke it any time from the menu bar.")
+            Text("A paired phone can control this Mac’s media, pointer and keyboard. You can revoke it any time from the menu bar.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)

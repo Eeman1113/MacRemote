@@ -23,7 +23,7 @@ private struct GeneralSettings: View {
         Form {
             Section {
                 Toggle("Open at Login", isOn: Binding(get: { host.launchAtLogin }, set: { host.launchAtLogin = $0 }))
-                Toggle("Allow New iPhones to Pair", isOn: $host.allowPairing)
+                Toggle("Allow New Phones to Pair", isOn: $host.allowPairing)
             }
             Section("Permissions") {
                 LabeledContent("Accessibility") {
@@ -53,7 +53,7 @@ private struct AppAllowlistSettings: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Your iPhone can open these apps. It can also switch to any app that’s already running.")
+            Text("Your phone can open these apps. It can also switch to any app that’s already running.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
 

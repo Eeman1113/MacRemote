@@ -21,22 +21,22 @@ struct MenuContentView: View {
 
             section("Connected") {
                 if host.connectedSessions.isEmpty {
-                    Text("No iPhone connected")
+                    Text("No phone connected")
                         .foregroundStyle(.secondary)
                         .font(.callout)
                         .padding(.vertical, 4)
                 } else {
                     ForEach(host.connectedSessions) { session in
-                        DeviceRow(name: session.peer?.name ?? "iPhone", detail: "Connected", symbol: "iphone.gen3", isLive: true) {
+                        DeviceRow(name: session.peer?.name ?? "Phone", detail: "Connected", symbol: "iphone.gen3", isLive: true) {
                             Button("Disconnect", systemImage: "xmark") { host.disconnect(session) }
                         }
                     }
                 }
             }
 
-            section("Trusted iPhones") {
+            section("Trusted Devices") {
                 if host.trustedDevices.isEmpty {
-                    Text("Open MacRemote on your iPhone to pair.")
+                    Text("Open MacRemote on your iPhone or Android phone to pair.")
                         .foregroundStyle(.secondary)
                         .font(.callout)
                         .padding(.vertical, 4)
@@ -51,7 +51,7 @@ struct MenuContentView: View {
             }
 
             Toggle(isOn: $host.allowPairing) {
-                Label("Allow New iPhones to Pair", systemImage: "plus.circle")
+                Label("Allow New Phones to Pair", systemImage: "plus.circle")
             }
             .toggleStyle(.switch)
             .controlSize(.small)
@@ -99,7 +99,7 @@ struct MenuContentView: View {
     private var statusText: String {
         switch host.listenerStatus {
         case .starting: "Starting…"
-        case .advertising: host.connectedSessions.isEmpty ? "Ready for your iPhone" : "Being controlled"
+        case .advertising: host.connectedSessions.isEmpty ? "Ready for your phone" : "Being controlled"
         case .failed(let message): "Network error: \(message)"
         }
     }

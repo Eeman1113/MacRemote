@@ -1,12 +1,13 @@
 # MacRemote
 
-A local-first iPhone remote for your Mac: media, trackpad, keyboard, system and app controls, with a Liquid Glass UI.
+A local-first iPhone and Android remote for your Mac: media, trackpad, keyboard, system and app controls, with a Liquid Glass UI.
 It doesn't use the cloud, an account or a subscription. Control traffic stays on your local network and is end-to-end encrypted.
 
 | Part | What it does |
 |---|---|
 | **MacRemote Host** (macOS 26+) | A menu-bar app. It advertises itself over Bonjour, approves pairings, and posts media, pointer and keyboard events. |
 | **MacRemote** (iOS 26.1+) | The remote. It has Media, Trackpad, Keyboard, Controls (volume, brightness, lock, sleep, apps) and Macs tabs. |
+| **MacRemote for Android** (Android 8+) | The same remote for Android phones, with the same tabs. It pairs with the same MacRemote Host; you don't change anything on the Mac. |
 | **MacRemoteKit** | A shared Swift package with the wire protocol, pairing and session crypto, framing and the command router. It has 38 tests. |
 
 ## What you need
@@ -90,7 +91,7 @@ Apple doesn't let anyone install an iPhone app outside the App Store without sig
 4. Check the two codes match. Tap **Codes Match** on the iPhone, then click **Pair** on the Mac.
 5. Done. The app switches to the **Media** tab. From now on it reconnects by itself whenever you open it.
 
-**Optional:** under **Macs › This iPhone › Name**, rename the phone. iOS only tells apps "iPhone". The Mac lists the phone under **Trusted iPhones**, and you can remove it there at any time.
+**Optional:** under **Macs › This iPhone › Name**, rename the phone. iOS only tells apps "iPhone". The Mac lists the phone under **Trusted Devices**, and you can remove it there at any time.
 
 ---
 
@@ -100,7 +101,7 @@ Apple doesn't let anyone install an iPhone app outside the App Store without sig
 | The Mac doesn't appear in the **Macs** tab | Check both devices are on the same Wi-Fi and the menu-bar icon is there. On the iPhone, check **Settings › Privacy & Security › Local Network › MacRemote** is on. Some guest or office networks block device discovery; try a home network or a personal hotspot. |
 | Buttons work but nothing happens on the Mac | Accessibility isn't really granted. Redo step **A2**, including removing the app with **−** and adding it again. |
 | YouTube doesn't show on the Media tab | Do step **A4** for your browser. The YouTube video must be open in a tab; any window works. |
-| "Pairing is turned off on this Mac" | In the menu bar, turn on **Allow New iPhones to Pair**. |
+| "Pairing is turned off on this Mac" | In the menu bar, turn on **Allow New Phones to Pair**. |
 | "This Mac doesn't trust this iPhone anymore" | The phone was removed on the Mac. Tap the Mac again on the iPhone to pair again. |
 | The app won't open on the iPhone after a week | This is the free Apple ID limit. Plug the phone in and press **⌘R** in Xcode. |
 
@@ -112,8 +113,21 @@ Apple doesn't let anyone install an iPhone app outside the App Store without sig
 To run the package tests: `cd Packages/MacRemoteKit && swift test`.
 If you edit `project.yml`, regenerate the project with `brew install xcodegen && xcodegen generate`.
 
-## Android?
-**Not yet.** Only the iPhone app exists today. The Mac side is ready for it, though: the protocol only uses standard building blocks — Bonjour/mDNS, TCP, JSON, X25519, HKDF-SHA256, HMAC-SHA256 and ChaCha20-Poly1305 — that all exist on Android (`NsdManager`, Tink or BouncyCastle). An Android remote written in Kotlin and Jetpack Compose could pair with and control the same MacRemote Host without any changes on the Mac. Contributions are welcome; `Packages/MacRemoteKit` is the reference implementation.
+## Android
+The Android app does everything the iPhone app does, and it works with the same Mac app.
+
+1. Set up the Mac first (**Part A**).
+2. On the phone, open [Releases](https://github.com/Eeman1113/MacRemote/releases) and download the newest `MacRemote-x.y.z.apk`.
+3. Open the downloaded file. If Android asks, allow your browser or Files app to **install unknown apps**, then tap **Install**.
+   If Play Protect warns that the app is unknown, tap **More details › Install anyway**. The app isn't on the Play Store.
+4. Open **MacRemote**, go to the **Macs** tab, and pair as in **Part C**: tap your Mac, check the 6-digit code matches on both screens, tap **Codes Match** on the phone, and click **Pair** on the Mac.
+
+The phone and the Mac must be on the same Wi-Fi network. Unlike the iPhone build, the APK doesn't expire after 7 days.
+
+**Build it yourself:** you need JDK 17 and the Android SDK (API 36). Run `cd Apps/Android && ./gradlew assembleRelease`.
+Without a `keystore.properties` file, the release build is signed with your debug key.
+The protocol code lives in `app/src/main/java/com/eeman1113/macremote/protocol` and mirrors `Packages/MacRemoteKit` byte for byte.
+`InteropTest` pairs with the Swift `ServerHandshake` over TCP and checks every command.
 
 ## Security design
 - **Pairing:** X25519 with a commit-then-reveal step and a 6-digit short authentication string that both users confirm. A man-in-the-middle attacker has a 1-in-10⁶ chance per attempt. Neither device trusts the other until both users confirm.

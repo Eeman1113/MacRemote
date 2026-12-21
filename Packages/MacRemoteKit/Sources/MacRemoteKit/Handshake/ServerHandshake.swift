@@ -64,7 +64,7 @@ public struct ServerHandshake {
                 return fail(.unsupportedVersion, "This Mac speaks protocol v\(ProtocolInfo.version). Update MacRemote on both devices.")
             }
             guard pairingAllowed() else {
-                return fail(.pairingUnavailable, "Pairing is turned off on this Mac. Turn on “Allow New iPhones” in the MacRemote menu.")
+                return fail(.pairingUnavailable, "Pairing is turned off on this Mac. Turn on “Allow New Phones” in the MacRemote menu.")
             }
             guard request.commitment.count == 32, !request.deviceName.isEmpty, request.deviceName.count <= 64 else {
                 return fail(.protocolViolation, "Malformed pairing request.")
@@ -98,7 +98,7 @@ public struct ServerHandshake {
 
         case (.awaitingFirstMessage, .hello(let hello)):
             guard let peer = lookupPeer(hello.deviceID) else {
-                return fail(.unknownDevice, "This Mac doesn’t trust this iPhone anymore. Pair again to continue.")
+                return fail(.unknownDevice, "This Mac doesn’t trust this phone anymore. Pair again to continue.")
             }
             return challenge(peer: peer, hello: hello)
 
