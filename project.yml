@@ -3,14 +3,14 @@ options:
   bundleIdPrefix: com.eeman1113.macremote
   deploymentTarget:
     iOS: "26.1"
-    macOS: "26.0"
+    macOS: "15.0"
   createIntermediateGroups: true
   developmentLanguage: en
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    MARKETING_VERSION: "0.3.1"
-    CURRENT_PROJECT_VERSION: "2"
+    MARKETING_VERSION: "0.3.2"
+    CURRENT_PROJECT_VERSION: "3"
     SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
     SWIFT_APPROACHABLE_CONCURRENCY: YES
     ENABLE_USER_SCRIPT_SANDBOXING: YES

@@ -71,7 +71,7 @@ struct MenuContentView: View {
                 Button("Quit", systemImage: "power") { NSApp.terminate(nil) }
                     .keyboardShortcut("q")
             }
-            .buttonStyle(.glass)
+            .compatGlassButton()
             .controlSize(.regular)
         }
         .padding(16)
@@ -84,7 +84,7 @@ struct MenuContentView: View {
                 .font(.title)
                 .symbolRenderingMode(.hierarchical)
                 .frame(width: 48, height: 48)
-                .glassEffect(.regular.tint(statusTint.opacity(0.25)), in: .circle)
+                .compatGlass(tint: statusTint.opacity(0.25), in: .circle)
             VStack(alignment: .leading, spacing: 2) {
                 Text(host.hostName).font(.headline)
                 Label(statusText, systemImage: statusSymbol)
@@ -129,7 +129,7 @@ struct MenuContentView: View {
             VStack(alignment: .leading, spacing: 4) { content() }
                 .padding(10)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .glassEffect(.regular, in: .rect(cornerRadius: 14))
+                .compatGlass(in: .rect(cornerRadius: 14))
         }
     }
 }
@@ -180,13 +180,13 @@ private struct PermissionCard: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Button("Open Accessibility Settings", action: action)
-                .buttonStyle(.glassProminent)
+                .compatGlassButton(prominent: true)
                 .tint(.orange)
                 .controlSize(.small)
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassEffect(.regular.tint(.orange.opacity(0.12)), in: .rect(cornerRadius: 14))
+        .compatGlass(tint: .orange.opacity(0.12), in: .rect(cornerRadius: 14))
     }
 }
 
@@ -203,6 +203,49 @@ private struct NoticeCard: View {
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassEffect(.regular.tint(tint.opacity(0.1)), in: .rect(cornerRadius: 12))
+        .compatGlass(tint: tint.opacity(0.1), in: .rect(cornerRadius: 12))
+    }
+}
+
+// MARK: - Liquid Glass with a Sequoia fallback
+
+/// Liquid Glass on macOS 26; on macOS 15 (e.g. Intel Macs on Sequoia) a material background instead.
+extension View {
+    @ViewBuilder
+    func compatGlass<S: Shape>(tint: Color? = nil, in shape: S) -> some View {
+        if #available(macOS 26, *) {
+            glassEffect(tint.map { Glass.regular.tint($0) } ?? .regular, in: shape)
+        } else {
+            background {
+                ZStack {
+                    shape.fill(.regularMaterial)
+                    if let tint { shape.fill(tint) }
+                    shape.stroke(.white.opacity(0.12), lineWidth: 0.5)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    func compatGlassButton(prominent: Bool = false) -> some View {
+        if #available(macOS 26, *) {
+            if prominent { buttonStyle(.glassProminent) } else { buttonStyle(.glass) }
+        } else {
+            if prominent { buttonStyle(.borderedProminent) } else { buttonStyle(.bordered) }
+        }
+    }
+}
+
+/// `GlassEffectContainer` on macOS 26; a plain pass-through on older systems.
+struct CompatGlassContainer<Content: View>: View {
+    var spacing: CGFloat
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        if #available(macOS 26, *) {
+            GlassEffectContainer(spacing: spacing) { content }
+        } else {
+            content
+        }
     }
 }

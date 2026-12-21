@@ -73,7 +73,7 @@ private struct AppAllowlistSettings: View {
                 .disabled(selection == nil)
                 Spacer()
             }
-            .buttonStyle(.glass)
+            .compatGlassButton()
         }
         .padding()
     }

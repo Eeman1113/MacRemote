@@ -88,20 +88,20 @@ struct PairingPromptView: View {
                 Button(role: .cancel) { decide(false) } label: {
                     Text("Don’t Allow").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.glass)
+                .compatGlassButton()
                 .keyboardShortcut(.cancelAction)
 
                 Button { decide(true) } label: {
                     Text("Pair").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.glassProminent)
+                .compatGlassButton(prominent: true)
                 .keyboardShortcut(.defaultAction)
             }
             .controlSize(.large)
         }
         .padding(28)
         .frame(width: 380)
-        .glassEffect(.regular, in: .rect(cornerRadius: 28))
+        .compatGlass(in: .rect(cornerRadius: 28))
     }
 }
 
@@ -110,14 +110,14 @@ struct CodeDigits: View {
     let code: String
 
     var body: some View {
-        GlassEffectContainer(spacing: 8) {
+        CompatGlassContainer(spacing: 8) {
             HStack(spacing: 8) {
                 ForEach(Array(code.enumerated()), id: \.offset) { index, digit in
                     Text(String(digit))
                         .font(.system(size: 30, weight: .semibold, design: .rounded))
                         .monospacedDigit()
                         .frame(width: 40, height: 52)
-                        .glassEffect(.regular.tint(.accentColor.opacity(0.15)), in: .rect(cornerRadius: 12))
+                        .compatGlass(tint: .accentColor.opacity(0.15), in: .rect(cornerRadius: 12))
                         .padding(.leading, index == 3 ? 10 : 0)
                 }
             }

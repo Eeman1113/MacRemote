@@ -5,13 +5,13 @@ It doesn't use the cloud, an account or a subscription. Control traffic stays on
 
 | Part | What it does |
 |---|---|
-| **MacRemote Host** (macOS 26+) | A menu-bar app. It advertises itself over Bonjour, approves pairings, and posts media, pointer and keyboard events. |
+| **MacRemote Host** (macOS 15+, Intel or Apple Silicon) | A menu-bar app. It advertises itself over Bonjour, approves pairings, and posts media, pointer and keyboard events. |
 | **MacRemote** (iOS 26.1+) | The remote. It has Media, Trackpad, Keyboard, Controls (volume, brightness, lock, sleep, apps) and Macs tabs. |
 | **MacRemote for Android** (Android 8+) | The same remote for Android phones, with the same tabs. It pairs with the same MacRemote Host; you don't change anything on the Mac. |
 | **MacRemoteKit** | A shared Swift package with the wire protocol, pairing and session crypto, framing and the command router. It has 38 tests. |
 
 ## What you need
-- A Mac running **macOS 26 (Tahoe) or newer**
+- A Mac running **macOS 15 (Sequoia) or newer**, Intel or Apple Silicon. On macOS 15 it uses standard macOS styling; the Liquid Glass look needs macOS 26.
 - An iPhone running **iOS 26.1 or newer**, plus a USB cable
 - **Xcode 26 or newer** on the Mac (free from the Mac App Store), needed to put the app on your iPhone
 - A free **Apple ID**
@@ -24,7 +24,7 @@ There are two apps: **MacRemote Host** runs on the Mac, and **MacRemote** runs o
 ## Part A — Set up the Mac
 
 ### A1. Install MacRemote Host
-1. Go to [Releases](https://github.com/Eeman1113/MacRemote/releases) and download the newest `MacRemoteHost-x.y.z.dmg`.
+1. Go to [Releases](https://github.com/Eeman1113/MacRemote/releases) and download the newest `MacRemoteHost-x.y.z.dmg`. It runs on both Intel and Apple Silicon Macs. There's also an Intel-only `MacRemoteHost-x.y.z-Intel.dmg` if you prefer a smaller download for an Intel Mac.
 2. Double-click the DMG and drag **MacRemote Host** onto the **Applications** folder.
 3. Open **Applications**, **right-click** MacRemote Host, choose **Open**, then click **Open** again.
    The app isn't notarized by Apple, so a normal double-click is blocked the first time. If macOS still refuses, go to System Settings › Privacy & Security, scroll down and click **Open Anyway**.
