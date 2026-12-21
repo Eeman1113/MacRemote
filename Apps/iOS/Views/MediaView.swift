@@ -26,12 +26,17 @@ private struct ArtworkBackdrop: View {
         ZStack {
             Color.clear.remoteBackground()
             if let image = client.artwork?.image {
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFill()
-                    .blur(radius: 60, opaque: true)
-                    .saturation(1.4)
+                // Overlay on a flexible view so the image can't grow the layout past the screen.
+                Color.clear
+                    .overlay {
+                        Image(uiImage: image)
+                            .resizable()
+                            .scaledToFill()
+                            .blur(radius: 60, opaque: true)
+                            .saturation(1.4)
+                    }
                     .overlay(Color.black.opacity(0.25))
+                    .clipped()
                     .ignoresSafeArea()
                     .transition(.opacity)
             }
@@ -45,6 +50,11 @@ private struct NowPlayingScreen: View {
 
     private var track: NowPlaying? { client.hostState?.nowPlaying }
 
+    private var isWideArtwork: Bool {
+        guard let size = client.artwork?.image.size, size.height > 0 else { return false }
+        return size.width / size.height > 1.2
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             ConnectionPill()
@@ -52,8 +62,8 @@ private struct NowPlayingScreen: View {
 
             Spacer(minLength: 16)
 
-            ArtworkView(image: client.artwork?.image, isPlaying: track?.isPlaying ?? false, appName: track?.appName)
-                .padding(.horizontal, 36)
+            ArtworkView(image: client.artwork?.image, isPlaying: track?.isPlaying ?? false)
+                .padding(.horizontal, isWideArtwork ? 20 : 36)
 
             Spacer(minLength: 20)
 
@@ -91,28 +101,37 @@ private struct NowPlayingScreen: View {
 private struct ArtworkView: View {
     let image: UIImage?
     let isPlaying: Bool
-    let appName: String?
+
+    /// Video thumbnails (YouTube) are shown as a 16:9 card; album art stays square.
+    private var aspectRatio: CGFloat {
+        guard let size = image?.size, size.height > 0, size.width / size.height > 1.2 else { return 1 }
+        return 16 / 9
+    }
 
     var body: some View {
-        Group {
-            if let image {
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFill()
-            } else {
-                Image(systemName: "music.note")
-                    .font(.system(size: 80, weight: .light))
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .glassEffect(.regular, in: .rect(cornerRadius: 28))
+        // A fixed-shape container with the image as an overlay: `scaledToFill` can then crop,
+        // but never widen the screen.
+        Color.clear
+            .aspectRatio(aspectRatio, contentMode: .fit)
+            .overlay {
+                if let image {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                } else {
+                    Image(systemName: "music.note")
+                        .font(.system(size: 80, weight: .light))
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .glassEffect(.regular, in: .rect(cornerRadius: 28))
+                }
             }
-        }
-        .aspectRatio(1, contentMode: .fit)
-        .clipShape(.rect(cornerRadius: 28))
-        .shadow(color: .black.opacity(image == nil ? 0 : 0.35), radius: 30, y: 16)
-        .scaleEffect(isPlaying ? 1 : 0.86)
-        .animation(.spring(response: 0.5, dampingFraction: 0.7), value: isPlaying)
-        .accessibilityHidden(true)
+            .clipShape(.rect(cornerRadius: aspectRatio == 1 ? 28 : 22))
+            .shadow(color: .black.opacity(image == nil ? 0 : 0.35), radius: 30, y: 16)
+            .scaleEffect(isPlaying ? 1 : 0.9)
+            .animation(.spring(response: 0.5, dampingFraction: 0.7), value: isPlaying)
+            .animation(.smooth, value: aspectRatio)
+            .accessibilityHidden(true)
     }
 }
 
@@ -123,7 +142,8 @@ private struct TrackInfo: View {
         VStack(spacing: 4) {
             Text(track?.title ?? "Nothing Playing")
                 .font(.title2.weight(.bold))
-                .lineLimit(1)
+                .lineLimit(2)
+                .minimumScaleFactor(0.85)
             Group {
                 if let track {
                     Text([track.artist, track.album].compactMap(\.self).joined(separator: " — ").nilIfEmpty ?? track.appName)
@@ -135,7 +155,7 @@ private struct TrackInfo: View {
             .foregroundStyle(.secondary)
             .lineLimit(1)
             if let app = track?.appName {
-                Label(app, systemImage: app == "Spotify" ? "waveform" : "music.note")
+                Label(app, systemImage: Self.symbol(for: app))
                     .font(.caption.weight(.medium))
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 10)
@@ -147,6 +167,14 @@ private struct TrackInfo: View {
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
+    }
+
+    private static func symbol(for app: String) -> String {
+        switch app {
+        case "Spotify": "waveform"
+        case "Chrome", "Safari": "play.rectangle.fill"
+        default: "music.note"
+        }
     }
 }
 
