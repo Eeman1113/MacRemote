@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		0BC05BB51C2C6B6D8033F4C7 /* MacApplicationEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B5E87A4C0627EC29F567C92 /* MacApplicationEngine.swift */; };
+		116FD5CF59B7068CA94965B3 /* WindowStreamCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = D55B006E6A29C0F8A5CCAA7F /* WindowStreamCoordinator.swift */; };
 		1570D6212964737CE525729A /* MacRemoteApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 764F534EF7F4D276E39DB672 /* MacRemoteApp.swift */; };
 		16D951C50B5C21C578180C56 /* DevicesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7ADD8C77FCDE9E0B8A69349 /* DevicesView.swift */; };
 		21DCEB3AF4D2A0D03FE73FD3 /* NowPlayingMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCF059B8FB4314FB727FA6A1 /* NowPlayingMonitor.swift */; };
@@ -24,6 +25,7 @@
 		67F64B885BC9C75EDE326FC1 /* MediaView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEB981CCE680BCB75DC24FD6 /* MediaView.swift */; };
 		824B5F185415886D5A0CA404 /* MacMediaEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B2D235C37AE9BEEE62DA7A9 /* MacMediaEngine.swift */; };
 		86DC690F1831FA9047471207 /* MenuContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49A1C9DD65AAD63D3CC42201 /* MenuContentView.swift */; };
+		8753A790470D1643AE65F452 /* WindowCaptureManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8DD9875969AED57266B3E5D0 /* WindowCaptureManager.swift */; };
 		91BF42DFDD8E12C99E579124 /* MacSystemEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DBE4ACFB9D9C65EF481DF0B /* MacSystemEngine.swift */; };
 		962906C8D45AD58581F2E215 /* PairingPromptView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4046F08DA738C9632B018F59 /* PairingPromptView.swift */; };
 		9A3A44E7FC0CD384D5FF1CB1 /* RemoteSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B1BF1760CB2E06BA2004B96 /* RemoteSettings.swift */; };
@@ -56,6 +58,7 @@
 		764F534EF7F4D276E39DB672 /* MacRemoteApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacRemoteApp.swift; sourceTree = "<group>"; };
 		8B358D9C6233768443B1E7F1 /* MacInputEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacInputEngine.swift; sourceTree = "<group>"; };
 		8B494FC32F4D84E659041ADC /* HostController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostController.swift; sourceTree = "<group>"; };
+		8DD9875969AED57266B3E5D0 /* WindowCaptureManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowCaptureManager.swift; sourceTree = "<group>"; };
 		937A18ECE8615C5CD224C9FB /* HostSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostSettingsView.swift; sourceTree = "<group>"; };
 		954D75ED8478A52523F12731 /* MacRemoteHostApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacRemoteHostApp.swift; sourceTree = "<group>"; };
 		999007B9916B2D20A3E9E7D1 /* ControlsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControlsView.swift; sourceTree = "<group>"; };
@@ -63,6 +66,7 @@
 		ACCE28C46F3ACEF5CC4159FF /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		AEB981CCE680BCB75DC24FD6 /* MediaView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaView.swift; sourceTree = "<group>"; };
 		C5253DB263B25FFEDCE95E07 /* KeyboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardView.swift; sourceTree = "<group>"; };
+		D55B006E6A29C0F8A5CCAA7F /* WindowStreamCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowStreamCoordinator.swift; sourceTree = "<group>"; };
 		D79D9A43C0F61B1534550225 /* MacRemoteKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = MacRemoteKit; path = Packages/MacRemoteKit; sourceTree = SOURCE_ROOT; };
 		D9A4C8ADC97FF9CDBF977D58 /* ScriptRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScriptRunner.swift; sourceTree = "<group>"; };
 		DF365C105BCAB868DF414240 /* MacRemoteHost.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MacRemoteHost.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -123,6 +127,7 @@
 				A982D138DCE97F9919E0C6FB /* Services */,
 				C5379DE9B0CEA9D788DD7962 /* Support */,
 				E47AD77617FE1CCEBA68AD7E /* Views */,
+				957461635F54A34C2364600C /* Window */,
 			);
 			path = macOS;
 			sourceTree = "<group>";
@@ -134,6 +139,15 @@
 				1590F080AD5C961721F504D5 /* Info.plist */,
 			);
 			path = Support;
+			sourceTree = "<group>";
+		};
+		957461635F54A34C2364600C /* Window */ = {
+			isa = PBXGroup;
+			children = (
+				8DD9875969AED57266B3E5D0 /* WindowCaptureManager.swift */,
+				D55B006E6A29C0F8A5CCAA7F /* WindowStreamCoordinator.swift */,
+			);
+			path = Window;
 			sourceTree = "<group>";
 		};
 		994F14556194584A0C7993C1 /* Adapters */ = {
@@ -361,6 +375,8 @@
 				962906C8D45AD58581F2E215 /* PairingPromptView.swift in Sources */,
 				480F9B565E28E9BC19DDC0DC /* PlayerAdapter.swift in Sources */,
 				EA05D41F456DCD0B829B3A8A /* ScriptRunner.swift in Sources */,
+				8753A790470D1643AE65F452 /* WindowCaptureManager.swift in Sources */,
+				116FD5CF59B7068CA94965B3 /* WindowStreamCoordinator.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

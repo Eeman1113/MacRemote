@@ -25,6 +25,19 @@ final class MacInputEngine: InputEngine {
         try EventPoster.post(event)
     }
 
+    /// Window's tap-to-click: put the pointer at a normalised position on a specific display.
+    func movePointer(toDisplay display: UInt32, x: Double, y: Double) throws(RemoteError) {
+        try EventPoster.requireAccess()
+        let bounds = CGDisplayBounds(display)
+        guard !bounds.isEmpty else { throw RemoteError(.unsupported, "That display isn’t connected.") }
+        let target = CGPoint(x: bounds.minX + min(x, 0.9999) * bounds.width, y: bounds.minY + min(y, 0.9999) * bounds.height)
+        let (type, button): (CGEventType, CGMouseButton) =
+            if heldButtons.contains(.left) { (.leftMouseDragged, .left) }
+            else if heldButtons.contains(.right) { (.rightMouseDragged, .right) }
+            else { (.mouseMoved, .left) }
+        try EventPoster.post(CGEvent(mouseEventSource: EventPoster.source, mouseType: type, mouseCursorPosition: target, mouseButton: button))
+    }
+
     func mouseButton(_ button: MouseButton, _ action: ButtonAction) throws(RemoteError) {
         try EventPoster.requireAccess()
         let location = Self.cursorLocation

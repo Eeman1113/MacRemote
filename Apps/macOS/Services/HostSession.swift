@@ -17,10 +17,13 @@ final class HostSession: Identifiable {
         var paired: (PairedPeer) -> Void
         var established: (HostSession) -> Void
         var command: (HostSession, CommandEnvelope) -> CommandResponse?
+        var windowStateChanged: (HostSession) -> Void
         var closed: (HostSession) -> Void
     }
 
     private let hooks: Hooks
+    /// This phone's Window stream. Created on first use; torn down with the session.
+    private(set) var window: WindowStreamCoordinator?
     private var timeout: Task<Void, Never>?
     private var lastActivity = Date()
 
@@ -41,6 +44,8 @@ final class HostSession: Identifiable {
         connection.onClose = { [weak self] _ in
             guard let self else { return }
             timeout?.cancel()
+            // Never leave the screen being captured for a phone that's gone.
+            window?.serially { await $0.stop(reason: .requested, notify: false) }
             hooks.closed(self)
         }
         connection.start()
@@ -116,9 +121,29 @@ final class HostSession: Identifiable {
             send(.pong(value))
         case .goodbye:
             close()
-        case .response, .state, .apps, .artwork, .pong:
+        case .window(let message):
+            windowCoordinator().handle(message)
+        case .response, .state, .apps, .artwork, .pong, .windowEvent:
             break
         }
+    }
+
+    private func windowCoordinator() -> WindowStreamCoordinator {
+        if let window { return window }
+        let coordinator = WindowStreamCoordinator(
+            send: { [weak self] message in self?.send(message) },
+            sendBinary: { [weak self] packet in
+                guard let self, self.isEstablished else { return }
+                self.connection.sendBinary(packet)
+            },
+            socketBacklog: { [weak self] in self?.connection.unsentBytes ?? 0 }
+        )
+        coordinator.onStateChange = { [weak self] in
+            guard let self else { return }
+            self.hooks.windowStateChanged(self)
+        }
+        window = coordinator
+        return coordinator
     }
 
     private func armIdleTimeout() {

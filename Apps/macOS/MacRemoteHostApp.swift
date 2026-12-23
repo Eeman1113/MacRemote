@@ -16,7 +16,9 @@ struct MacRemoteHostApp: App {
             MenuContentView()
                 .environment(host)
         } label: {
-            Image(systemName: host.connectedSessions.isEmpty ? "appletvremote.gen4" : "appletvremote.gen4.fill")
+            // While a phone views the screen through Window, the menu bar icon says so.
+            Image(systemName: !host.viewingSessions.isEmpty ? "eye.fill"
+                  : host.connectedSessions.isEmpty ? "appletvremote.gen4" : "appletvremote.gen4.fill")
         }
         .menuBarExtraStyle(.window)
 

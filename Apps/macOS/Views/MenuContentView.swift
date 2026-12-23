@@ -11,6 +11,16 @@ struct MenuContentView: View {
         VStack(alignment: .leading, spacing: 14) {
             header
 
+            if !host.viewingSessions.isEmpty {
+                ScreenSharingCard(viewers: host.viewingSessions.map { $0.peer?.name ?? "Phone" }) { host.stopAllScreenSharing() }
+            }
+
+            if host.windowNeedsPermission {
+                PermissionCard(title: "Screen Recording needed for Window",
+                               message: "Your phone asked to view this Mac’s screen. Allow MacRemote Host under Screen & System Audio Recording. Nothing is ever recorded or saved.",
+                               button: "Open Screen Recording Settings") { host.requestScreenRecording() }
+            }
+
             if !host.canPostEvents {
                 PermissionCard { host.requestAccessibility() }
             }
@@ -167,19 +177,51 @@ private struct DeviceRow<Actions: View>: View {
     }
 }
 
+/// Shown while any phone is viewing the screen, so the Mac user always knows and can stop it.
+private struct ScreenSharingCard: View {
+    let viewers: [String]
+    let stop: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "eye.fill")
+                .foregroundStyle(.purple)
+                .symbolEffect(.pulse)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Screen visible on \(viewers.formatted(.list(type: .and)))")
+                    .font(.callout.weight(.semibold))
+                Text("Live through Window. Not recorded.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button("Stop", action: stop)
+                .compatGlassButton(prominent: true)
+                .tint(.purple)
+                .controlSize(.small)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .compatGlass(tint: .purple.opacity(0.14), in: .rect(cornerRadius: 14))
+    }
+}
+
 private struct PermissionCard: View {
+    var title = "Accessibility access needed"
+    var message = "Media keys, trackpad, keyboard and lock need permission to post input events. MacRemote never records what you type."
+    var button = "Open Accessibility Settings"
     let action: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label("Accessibility access needed", systemImage: "hand.raised.fill")
+            Label(title, systemImage: "hand.raised.fill")
                 .font(.callout.weight(.semibold))
                 .foregroundStyle(.orange)
-            Text("Media keys, trackpad, keyboard and lock need permission to post input events. MacRemote never records what you type.")
+            Text(message)
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            Button("Open Accessibility Settings", action: action)
+            Button(button, action: action)
                 .compatGlassButton(prominent: true)
                 .tint(.orange)
                 .controlSize(.small)

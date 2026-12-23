@@ -20,6 +20,11 @@ final class HostController {
     private(set) var sessions: [HostSession] = []
     private(set) var pendingPairing: (session: HostSession, request: PairingApprovalRequest)?
     private(set) var canPostEvents = EventPoster.hasAccess
+    private(set) var canCaptureScreen = ScreenCapturePermission.isGranted
+    /// Sessions currently viewing the screen through Window (drives the menu bar indicator).
+    private(set) var viewingSessions: [HostSession] = []
+    /// A phone tried Window without Screen Recording permission.
+    private(set) var windowNeedsPermission = false
     private(set) var lastError: String?
 
     var allowPairing: Bool {
@@ -56,6 +61,7 @@ final class HostController {
     private var catalogDebounce: Task<Void, Never>?
     private static let log = Logger(subsystem: "com.eeman1113.macremote.host", category: "Host")
     private static let maxSessions = 4
+    @ObservationIgnored private var windowObservers: [NSObjectProtocol] = []
 
     init() {
         let defaults = UserDefaults.standard
@@ -74,6 +80,7 @@ final class HostController {
     }
 
     func start() {
+        observeSystemEvents()
         startListener()
         stateTask = Task { [weak self] in
             while !Task.isCancelled {
@@ -145,6 +152,7 @@ final class HostController {
             paired: { [weak self] peer in self?.trust(peer) },
             established: { [weak self] session in self?.established(session) },
             command: { [weak self] _, envelope in self?.handle(envelope) },
+            windowStateChanged: { [weak self] _ in self?.refreshViewers() },
             closed: { [weak self] session in self?.closed(session) }
         ))
         sessions.append(session)
@@ -180,6 +188,7 @@ final class HostController {
 
     private func closed(_ session: HostSession) {
         sessions.removeAll { $0 === session }
+        refreshViewers()
         if pendingPairing?.session === session {
             pendingPairing = nil
             PairingPromptPresenter.shared.dismiss()
@@ -205,6 +214,53 @@ final class HostController {
         EventPoster.requestAccess()
     }
 
+    func requestScreenRecording() {
+        ScreenCapturePermission.request()
+    }
+
+    // MARK: Window
+
+    private func refreshViewers() {
+        viewingSessions = sessions.filter { $0.window?.isActive == true }
+        windowNeedsPermission = !canCaptureScreen && sessions.contains { $0.window?.needsPermission == true }
+    }
+
+    /// Stops every Window stream (menu bar "Stop Sharing Screen").
+    func stopAllScreenSharing() {
+        for session in sessions {
+            session.window?.serially { await $0.stop(reason: .requested) }
+        }
+    }
+
+    private func observeSystemEvents() {
+        let workspace = NSWorkspace.shared.notificationCenter
+        windowObservers.append(workspace.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                for session in self?.sessions ?? [] { session.window?.serially { await $0.pauseForSleep() } }
+            }
+        })
+        windowObservers.append(workspace.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                for session in self?.sessions ?? [] { session.window?.serially { await $0.resumeAfterWake() } }
+            }
+        })
+        windowObservers.append(NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
+                                                                     object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                for session in self?.sessions ?? [] { session.window?.serially { await $0.displaysChanged() } }
+            }
+        })
+        windowObservers.append(NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification,
+                                                                     object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                for session in self?.sessions ?? [] {
+                    session.send(.windowEvent(.stopped(.hostQuit)))
+                    session.send(.goodbye(reason: "MacRemote Host quit."))
+                }
+            }
+        })
+    }
+
     // MARK: Commands and state
 
     private func handle(_ envelope: CommandEnvelope) -> CommandResponse? {
@@ -218,6 +274,8 @@ final class HostController {
 
     private func tick() {
         canPostEvents = EventPoster.hasAccess
+        canCaptureScreen = ScreenCapturePermission.isGranted
+        if canCaptureScreen, windowNeedsPermission { windowNeedsPermission = false }
         guard !connectedSessions.isEmpty else { return }
         broadcastState()
     }
@@ -226,7 +284,8 @@ final class HostController {
         let audio = audio.snapshot
         return HostState(hostName: hostName, volume: audio.volume, isMuted: audio.isMuted, nowPlaying: nowPlaying.nowPlaying,
                          frontmostBundleID: NSWorkspace.shared.frontmostApplication?.bundleIdentifier,
-                         permissions: HostPermissions(canPostEvents: canPostEvents), playerHint: nowPlaying.hint)
+                         permissions: HostPermissions(canPostEvents: canPostEvents, canCaptureScreen: canCaptureScreen),
+                         playerHint: nowPlaying.hint, features: [HostFeature.window])
     }
 
     private var lastArtworkID: String?
