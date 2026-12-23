@@ -133,9 +133,22 @@ struct ConnectionPill: View {
             openMacs()
         } label: {
             HStack(spacing: 6) {
-                Circle()
-                    .fill(client.isConnected ? .green : .orange)
-                    .frame(width: 7, height: 7)
+                if showsName {
+                    Circle()
+                        .fill(client.isConnected ? .green : .orange)
+                        .frame(width: 7, height: 7)
+                } else {
+                    // No room for the name: a Mac icon with the status dot as a badge.
+                    Image(systemName: "macbook")
+                        .font(.subheadline.weight(.semibold))
+                        .overlay(alignment: .bottomTrailing) {
+                            Circle()
+                                .fill(client.isConnected ? .green : .orange)
+                                .frame(width: 7, height: 7)
+                                .overlay(Circle().stroke(.background.opacity(0.6), lineWidth: 1))
+                                .offset(x: 3, y: 2)
+                        }
+                }
                 if showsName {
                     Text(client.connectedHostName ?? "Not Connected")
                         .font(.subheadline.weight(.semibold))
