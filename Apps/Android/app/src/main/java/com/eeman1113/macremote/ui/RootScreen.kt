@@ -47,6 +47,12 @@ import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material.icons.rounded.DesktopWindows
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -100,30 +106,38 @@ enum class RemoteTab(val label: String, val icon: ImageVector) {
     TRACKPAD("Trackpad", Icons.Rounded.TouchApp),
     KEYBOARD("Keyboard", Icons.Rounded.Keyboard),
     CONTROLS("Controls", Icons.Rounded.Tune),
-    MACS("Macs", Icons.Rounded.LaptopMac),
+    WINDOW("Window", Icons.Rounded.DesktopWindows),
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RootScreen() {
     val client = LocalRemoteClient.current
     val state = rememberClientState()
     var selection by rememberSaveable { mutableStateOf(RemoteTab.MEDIA) }
     val haptics = rememberHaptics()
+    /** The Mac picker and settings, as a sheet over the current tab (opened from the Mac pill and "Choose a Mac"). */
+    var showsMacs by rememberSaveable { mutableStateOf(false) }
+    /** The Trackpad tab shows the live screen when you come to it from Window. */
+    var trackpadShowsScreen by rememberSaveable { mutableStateOf(false) }
+    var windowFullScreen by remember { mutableStateOf(false) }
 
-    // Jump to the player once a Mac connects from the picker.
+    // Close the picker once a Mac connects from it.
     LaunchedEffect(state.connectedHostId) {
-        if (state.connectedHostId != null && selection == RemoteTab.MACS) selection = RemoteTab.MEDIA
+        if (state.connectedHostId != null) showsMacs = false
     }
 
-    val showsMiniPlayer = state.isConnected && state.hostState?.nowPlaying != null && selection != RemoteTab.MEDIA
-    val chooseMac = { selection = RemoteTab.MACS }
+    val fullScreen = windowFullScreen && selection == RemoteTab.WINDOW
+    val showsMiniPlayer = state.isConnected && state.hostState?.nowPlaying != null && selection != RemoteTab.MEDIA && !fullScreen
+    val chooseMac = { showsMacs = true }
 
+    CompositionLocalProvider(LocalOpenMacs provides chooseMac) {
     RemoteBackground {
         Scaffold(
             containerColor = Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onBackground,
             bottomBar = {
-                Column {
+                if (!fullScreen) Column {
                     AnimatedVisibility(
                         visible = showsMiniPlayer,
                         enter = expandVertically(expandFrom = Alignment.Bottom) + fadeIn(),
@@ -133,6 +147,7 @@ fun RootScreen() {
                     }
                     RemoteNavigationBar(selection) { tab ->
                         if (tab != selection) haptics.selection()
+                        if (selection == RemoteTab.WINDOW && tab == RemoteTab.TRACKPAD) trackpadShowsScreen = true
                         selection = tab
                     }
                 }
@@ -146,16 +161,37 @@ fun RootScreen() {
                 ) { tab ->
                     when (tab) {
                         RemoteTab.MEDIA -> MediaScreen(innerPadding, onChooseMac = chooseMac)
-                        RemoteTab.TRACKPAD -> TrackpadScreen(innerPadding, onChooseMac = chooseMac)
+                        RemoteTab.TRACKPAD -> TrackpadScreen(
+                            innerPadding,
+                            onChooseMac = chooseMac,
+                            showsScreen = trackpadShowsScreen,
+                            onShowsScreenChange = { trackpadShowsScreen = it },
+                        )
                         RemoteTab.KEYBOARD -> KeyboardScreen(innerPadding, onChooseMac = chooseMac)
                         RemoteTab.CONTROLS -> ControlsScreen(innerPadding, onChooseMac = chooseMac)
-                        RemoteTab.MACS -> MacsScreen(innerPadding)
+                        RemoteTab.WINDOW -> WindowScreen(
+                            innerPadding,
+                            onChooseMac = chooseMac,
+                            isFullScreen = windowFullScreen,
+                            onFullScreenChange = { windowFullScreen = it },
+                        )
                     }
                 }
 
                 NoticeOverlay(state.notice)
             }
         }
+    }
+
+    if (showsMacs) {
+        ModalBottomSheet(
+            onDismissRequest = { showsMacs = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        ) {
+            MacsScreen(PaddingValues(0.dp))
+        }
+    }
     }
 
     val pairing = state.phase as? Phase.Pairing

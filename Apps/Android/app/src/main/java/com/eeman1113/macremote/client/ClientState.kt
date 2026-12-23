@@ -2,6 +2,7 @@ package com.eeman1113.macremote.client
 
 import android.graphics.Bitmap
 import com.eeman1113.macremote.protocol.AppInfo
+import com.eeman1113.macremote.protocol.HostFeature
 import com.eeman1113.macremote.protocol.HostState
 import java.util.UUID
 
@@ -34,6 +35,8 @@ data class ClientUiState(
     val deviceName: String = "",
 ) {
     val isConnected: Boolean get() = phase is Phase.Connected
+    /** The connected Mac's host supports Window (and therefore `pointer.moveTo`). */
+    val supportsWindow: Boolean get() = isConnected && hostState?.supports(HostFeature.WINDOW) == true
     val connectedHostId: UUID? get() = (phase as? Phase.Connected)?.hostId
     val connectedHostName: String?
         get() = hostState?.hostName ?: connectedHostId?.let { id -> hosts.firstOrNull { it.id == id }?.name }

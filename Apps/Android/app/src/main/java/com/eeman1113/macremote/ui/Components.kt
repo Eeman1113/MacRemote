@@ -39,6 +39,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Devices
+import androidx.compose.material.icons.rounded.LaptopMac
 import androidx.compose.material.icons.rounded.PanTool
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.WifiTethering
@@ -55,6 +56,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -389,30 +391,57 @@ fun PermissionHint(modifier: Modifier = Modifier) {
     HintCard(icon = Icons.Rounded.PanTool, text = text, modifier = modifier)
 }
 
-/** Small capsule showing the connected Mac. */
+/** Opens the Mac picker (a sheet over the current tab). Provided by the root screen. */
+val LocalOpenMacs = staticCompositionLocalOf<() -> Unit> { {} }
+
+/**
+ * Small capsule showing the connected Mac. Tapping it opens the Mac picker. [compact] shows only the
+ * status dot and a Mac icon, for crowded toolbars.
+ */
 @Composable
-fun ConnectionPill(modifier: Modifier = Modifier) {
+fun ConnectionPill(modifier: Modifier = Modifier, compact: Boolean = false) {
     val state = rememberClientState()
+    val openMacs = LocalOpenMacs.current
     val dotColor = if (state.isConnected) RemoteColors.Green else RemoteColors.Orange
+    val name = state.connectedHostName ?: "Not Connected"
     Row(
         modifier = modifier
             .glass(RoundedCornerShape(percent = 50))
+            .clickable(role = Role.Button, onClickLabel = "Choose a Mac", onClick = openMacs)
+            .semantics(mergeDescendants = true) {
+                contentDescription = if (state.isConnected) "Connected to $name" else name
+            }
             .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Box(
-            Modifier
-                .size(7.dp)
-                .background(dotColor, CircleShape),
-        )
-        Text(
-            text = state.connectedHostName ?: "Not Connected",
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        if (compact) {
+            // No room for the name: a laptop with the status dot as a small badge on it.
+            Box(Modifier.size(width = 24.dp, height = 20.dp)) {
+                Icon(Icons.Rounded.LaptopMac, contentDescription = null, modifier = Modifier.size(20.dp).align(Alignment.BottomStart))
+                Box(
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .size(9.dp)
+                        .background(MaterialTheme.colorScheme.surface, CircleShape)
+                        .padding(1.5.dp)
+                        .background(dotColor, CircleShape),
+                )
+            }
+        } else {
+            Box(
+                Modifier
+                    .size(7.dp)
+                    .background(dotColor, CircleShape),
+            )
+            Text(
+                text = name,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 

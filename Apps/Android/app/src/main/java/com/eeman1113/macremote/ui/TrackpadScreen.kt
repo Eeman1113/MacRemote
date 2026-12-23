@@ -1,7 +1,15 @@
 package com.eeman1113.macremote.ui
 
 import android.os.SystemClock
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.height
+import androidx.compose.material.icons.rounded.DesktopMac
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -63,8 +71,17 @@ import kotlin.math.min
 import kotlin.math.pow
 
 @Composable
-fun TrackpadScreen(contentPadding: PaddingValues, onChooseMac: () -> Unit) {
+fun TrackpadScreen(
+    contentPadding: PaddingValues,
+    onChooseMac: () -> Unit,
+    showsScreen: Boolean = false,
+    onShowsScreenChange: (Boolean) -> Unit = {},
+) {
     val state = rememberClientState()
+    val client = LocalRemoteClient.current
+    // The live screen streams only while this tab is visible with the preview on.
+    val previewVisible = state.isConnected && showsScreen && state.supportsWindow
+    WindowViewerVisibility(client.window, "trackpad", previewVisible)
     if (!state.isConnected) {
         NotConnectedView(onChooseMac = onChooseMac, contentPadding = contentPadding)
         return
@@ -85,7 +102,26 @@ fun TrackpadScreen(contentPadding: PaddingValues, onChooseMac: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        ConnectionPill()
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ConnectionPill(Modifier.height(38.dp))
+            if (state.supportsWindow) {
+                GlassCircleButton(
+                    icon = Icons.Rounded.DesktopMac,
+                    contentDescription = if (showsScreen) "Hide Mac screen" else "Show Mac screen",
+                    size = 38.dp,
+                    tint = if (showsScreen) RemoteColors.Indigo.copy(alpha = 0.85f) else Color.Transparent,
+                    onClick = { onShowsScreenChange(!showsScreen) },
+                )
+            }
+        }
+
+        AnimatedVisibility(
+            visible = previewVisible,
+            enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
+            exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
+        ) {
+            TrackpadScreenPreview()
+        }
 
         Box(
             modifier = Modifier
@@ -96,7 +132,7 @@ fun TrackpadScreen(contentPadding: PaddingValues, onChooseMac: () -> Unit) {
                 .semantics { contentDescription = "Trackpad. Move one finger to move the pointer. Tap to click. Two fingers scroll or pinch to zoom. Three fingers swipe for Mission Control and Spaces." },
             contentAlignment = Alignment.Center,
         ) {
-            TrackpadHints(isDragging)
+            TrackpadHints(isDragging, compact = previewVisible)
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -111,7 +147,7 @@ fun TrackpadScreen(contentPadding: PaddingValues, onChooseMac: () -> Unit) {
 }
 
 @Composable
-private fun TrackpadHints(isDragging: Boolean) {
+private fun TrackpadHints(isDragging: Boolean, compact: Boolean = false) {
     val bounce = remember { Animatable(1f) }
     LaunchedEffect(isDragging) {
         bounce.snapTo(0.8f)
@@ -123,37 +159,43 @@ private fun TrackpadHints(isDragging: Boolean) {
     Column(
         modifier = Modifier.graphicsLayer { alpha = contentAlpha },
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 18.dp),
     ) {
         Icon(
             if (isDragging) Icons.Rounded.PanTool else Icons.Rounded.TouchApp,
             contentDescription = null,
             tint = faint.copy(alpha = 0.45f),
             modifier = Modifier
-                .size(44.dp)
+                .size(if (compact) 24.dp else 44.dp)
                 .graphicsLayer {
                     scaleX = bounce.value
                     scaleY = bounce.value
                 },
         )
         Column(
-            modifier = Modifier.padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(horizontal = if (compact) 12.dp else 20.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 10.dp),
         ) {
-            Hint(Icons.Rounded.TouchApp, "Tap to click · Two fingers to right-click")
-            Hint(Icons.Rounded.OpenWith, "Two fingers to scroll · Pinch to zoom")
-            Hint(Icons.Rounded.ViewCarousel, "Three fingers: swipe for Mission Control & Spaces")
-            Hint(Icons.Rounded.Search, "Three-finger tap to look up")
-            Hint(Icons.Rounded.PanTool, "Touch and hold, then move to drag")
+            Hint(Icons.Rounded.TouchApp, "Tap to click · Two fingers to right-click", compact)
+            Hint(Icons.Rounded.OpenWith, "Two fingers to scroll · Pinch to zoom", compact)
+            Hint(Icons.Rounded.ViewCarousel, "Three fingers: swipe for Mission Control & Spaces", compact)
+            Hint(Icons.Rounded.Search, "Three-finger tap to look up", compact)
+            Hint(Icons.Rounded.PanTool, "Touch and hold, then move to drag", compact)
         }
     }
 }
 
 @Composable
-private fun Hint(icon: ImageVector, text: String) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun Hint(icon: ImageVector, text: String, compact: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp)) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(if (compact) 14.dp else 18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            text,
+            style = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -264,8 +306,12 @@ private const val LONG_PRESS_MS = 350L
 private const val TWO_FINGER_TAP_MAX_MS = 500L
 private const val SCROLL_GAIN = 1.6
 
+/**
+ * The trackpad gesture engine on any surface. [swipeBetweenPages] overrides the user's setting
+ * (Window's compact trackpad turns it off).
+ */
 @Composable
-private fun Modifier.trackpadGestures(onDragChange: (Boolean) -> Unit): Modifier {
+internal fun Modifier.trackpadGestures(onDragChange: (Boolean) -> Unit, swipeBetweenPages: Boolean? = null): Modifier {
     val client = LocalRemoteClient.current
     val settings = LocalRemoteSettings.current
     val haptics = rememberHaptics()
@@ -301,7 +347,7 @@ private fun Modifier.trackpadGestures(onDragChange: (Boolean) -> Unit): Modifier
             val downTime = first.uptimeMillis
             val speed = settings.pointerSpeed.toDouble()
             val scrollDirection = if (settings.naturalScrolling) 1.0 else -1.0
-            val swipeBetweenPages = settings.swipeBetweenPages
+            val swipeBetweenPages = swipeBetweenPages ?: settings.swipeBetweenPages
 
             var mode = GestureMode.UNDECIDED
             var maxPointers = 1

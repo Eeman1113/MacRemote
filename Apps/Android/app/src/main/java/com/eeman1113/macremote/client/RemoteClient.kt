@@ -10,6 +10,8 @@ import com.eeman1113.macremote.diagnostics.AppLog
 import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.eeman1113.macremote.protocol.ClientHandshake
+import com.eeman1113.macremote.protocol.WindowClientMessage
+import com.eeman1113.macremote.window.WindowStream
 import com.eeman1113.macremote.protocol.CommandEnvelope
 import com.eeman1113.macremote.protocol.PairedPeer
 import com.eeman1113.macremote.protocol.RemoteCommand
@@ -71,6 +73,11 @@ class RemoteClient(context: Context) {
     private var pingCounter = 0L
     private val pendingCommands = LinkedHashMap<UUID, String>()
     private var isForeground = false
+    /** The first HostState after authenticating says whether this Mac supports Window. */
+    private var windowSupportPending = false
+
+    /** Window: the Mac's live screen, sharing this client's one session. */
+    val window = WindowStream(appContext)
 
     /** The addresses the current connect() walks through, one TCP attempt each until one connects. */
     private var attemptCandidates: List<InetSocketAddress> = emptyList()
@@ -101,6 +108,8 @@ class RemoteClient(context: Context) {
         val name = prefs.getString("deviceName", null) ?: defaultDeviceName()
         _state.update { it.copy(deviceName = name) }
         refreshHosts()
+        window.send = { message -> sendWindow(message) }
+        window.canSend = { supportsWindow }
         AppLog.i(TAG, "Started: ${trusted.size} trusted Mac(s), last=${lastHostId ?: "none"}, " +
             "cached address for last=${lastHostId?.let { cachedAddresses(it).isNotEmpty() } ?: false}")
     }
@@ -361,6 +370,8 @@ class RemoteClient(context: Context) {
         }
         connection.onHandshake = { message -> if (this.connection === connection) perform(handshake.receive(message)) }
         connection.onMessage = { message -> if (this.connection === connection) receive(message) }
+        // Reader thread: only the latest connection's video reaches the stream.
+        connection.onBinary = { packet -> if (this.connection === connection) window.receive(packet) }
         connection.onClose = { reason ->
             if (this.connection === connection) {
                 if (!attemptReady && !userClosed && candidateIndex + 1 < attemptCandidates.size) {
@@ -488,6 +499,7 @@ class RemoteClient(context: Context) {
         lastHeard = System.currentTimeMillis()
         setPhase(Phase.Connected(host.id))
         startHeartbeat()
+        windowSupportPending = true
     }
 
     // MARK: Session traffic
@@ -495,10 +507,18 @@ class RemoteClient(context: Context) {
     private fun receive(message: WireMessage) {
         lastHeard = System.currentTimeMillis()
         when (message) {
-            is WireMessage.State -> _state.update {
-                val keepArt = message.state.nowPlaying?.artworkId != null
-                it.copy(hostState = message.state, artwork = if (keepArt) it.artwork else null)
+            is WireMessage.State -> {
+                _state.update {
+                    val keepArt = message.state.nowPlaying?.artworkId != null
+                    it.copy(hostState = message.state, artwork = if (keepArt) it.artwork else null)
+                }
+                // The first state tells us whether this Mac supports Window; resume a viewer that was open.
+                if (windowSupportPending) {
+                    windowSupportPending = false
+                    if (supportsWindow) window.connectionEstablished()
+                }
             }
+            is WireMessage.WindowEvent -> window.handle(message.event)
             is WireMessage.Apps -> _state.update { it.copy(apps = message.apps) }
             is WireMessage.ArtworkMessage -> {
                 val bitmap = runCatching {
@@ -522,14 +542,25 @@ class RemoteClient(context: Context) {
                 closeConnection()
                 setPhase(Phase.Failed(hostId, message.reason))
             }
-            is WireMessage.Pong, is WireMessage.Ping, is WireMessage.Command -> Unit
+            is WireMessage.Pong, is WireMessage.Ping, is WireMessage.Command, is WireMessage.Window -> Unit
         }
+    }
+
+    /** Whether the connected Mac's host supports Window (older hosts drop the session on Window messages). */
+    val supportsWindow: Boolean get() = _state.value.supportsWindow
+
+    private fun sendWindow(message: WindowClientMessage) {
+        val connection = connection ?: return
+        if (!supportsWindow) return
+        connection.send(WireMessage.Window(message))
     }
 
     /** Sends a command to the connected Mac. Pointer traffic is fire-and-forget. */
     fun send(command: RemoteCommand) {
         val connection = connection ?: return
         if (phase !is Phase.Connected) return
+        // Absolute pointer moves only exist on hosts with Window; older hosts would close the session.
+        if (command is RemoteCommand.MovePointerTo && !supportsWindow) return
         val envelope = CommandEnvelope(command = command)
         if (envelope.wantsResponse) {
             if (pendingCommands.size > 64) pendingCommands.clear()
@@ -633,7 +664,9 @@ class RemoteClient(context: Context) {
         handshake = null
         connection?.close()
         pendingCommands.clear()
+        windowSupportPending = false
         _state.update { it.copy(hostState = null, apps = emptyList(), artwork = null) }
+        window.connectionLost()
     }
 
     private fun Phase.describe(): String = when (this) {

@@ -11,6 +11,11 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.material.icons.rounded.Cancel
+import androidx.compose.material3.IconButton
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -106,34 +111,9 @@ fun KeyboardScreen(contentPadding: PaddingValues, onChooseMac: () -> Unit) {
     var modifiers by remember { mutableStateOf(emptySet<KeyModifier>()) }
     var echo by remember { mutableStateOf("") }
 
-    fun appendEcho(text: String) {
-        echo = (echo + text).takeLast(120)
-    }
-
     fun handleText(text: String) {
-        if (text.isEmpty()) return
-        // With a modifier latched, a single character becomes a shortcut (⌘C, ⌥←…).
-        if (modifiers.isNotEmpty() && text.length == 1) {
-            val code = MacKeyCode.code(text[0])
-            if (code != null) {
-                appendEcho(text)
-                client.send(RemoteCommand.Key(code, modifiers))
-                modifiers = emptySet()
-                return
-            }
-        }
-        // Newlines become Return key presses; everything else is typed as text.
-        val parts = text.split('\n')
-        parts.forEachIndexed { index, part ->
-            if (part.isNotEmpty()) {
-                appendEcho(part)
-                client.send(RemoteCommand.TypeText(part))
-            }
-            if (index < parts.lastIndex) {
-                appendEcho("⏎")
-                client.send(RemoteCommand.Key(MacKeyCode.RETURN, modifiers))
-            }
-        }
+        // Modifier shortcuts, Return for newlines, text for the rest; the preview tracks what was sent.
+        modifiers = RemoteTyping.send(text, modifiers, client::send) { echo = RemoteTyping.appending(it, echo) }
     }
 
     fun handleDelete() {
@@ -141,21 +121,10 @@ fun KeyboardScreen(contentPadding: PaddingValues, onChooseMac: () -> Unit) {
         client.send(RemoteCommand.Key(MacKeyCode.DELETE, modifiers))
     }
 
-    // Hiding the soft keyboard (back gesture, keyboard's own hide key) ends typing.
+    LaunchedEffect(state.isConnected) { if (!state.isConnected) isTyping = false }
+    EndTypingWhenImeHides(isTyping) { isTyping = false }
     val density = LocalDensity.current
     val imeBottomPx = WindowInsets.ime.getBottom(density)
-    val imeVisible = imeBottomPx > 0
-    var sawIme by remember { mutableStateOf(false) }
-    LaunchedEffect(isTyping, imeVisible) {
-        when {
-            !isTyping -> sawIme = false
-            imeVisible -> sawIme = true
-            sawIme -> {
-                isTyping = false
-                sawIme = false
-            }
-        }
-    }
 
     val layoutDirection = LocalLayoutDirection.current
     val imeBottom = with(density) { imeBottomPx.toDp() }
@@ -180,6 +149,7 @@ fun KeyboardScreen(contentPadding: PaddingValues, onChooseMac: () -> Unit) {
             isTyping = isTyping,
             echo = echo,
             onTypingChange = { isTyping = it },
+            onClear = { echo = "" },
             onText = ::handleText,
             onDelete = ::handleDelete,
         )
@@ -200,6 +170,7 @@ private fun TypingCard(
     isTyping: Boolean,
     echo: String,
     onTypingChange: (Boolean) -> Unit,
+    onClear: () -> Unit,
     onText: (String) -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -240,6 +211,23 @@ private fun TypingCard(
                     )
                 }
             }
+            AnimatedVisibility(
+                visible = echo.isNotEmpty(),
+                enter = scaleIn() + fadeIn(),
+                exit = scaleOut() + fadeOut(),
+            ) {
+                // Clears only this preview; nothing is deleted on the Mac.
+                IconButton(onClick = {
+                    haptics.light()
+                    onClear()
+                }) {
+                    Icon(
+                        Icons.Rounded.Cancel,
+                        contentDescription = "Clear typed text preview",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             Button(
                 onClick = {
                     haptics.light()
@@ -251,12 +239,10 @@ private fun TypingCard(
                 Text(if (isTyping) "Done" else "Start Typing")
             }
         }
-        Text(
-            text = echo.ifEmpty { "Keys go straight to the Mac’s focused app as you type." },
-            style = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
-            color = if (echo.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis,
+        TypingPreview(
+            text = echo,
+            isTyping = isTyping,
+            placeholder = "Keys go straight to the Mac’s focused app as you type.",
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 60.dp),
@@ -422,8 +408,27 @@ private fun KeyButton(spec: KeySpec, showsLabel: Boolean, onClick: () -> Unit) {
  * own [InputConnection] so commits, composing text, `deleteSurroundingText` and raw key events
  * all arrive here, with suggestions and autocorrect switched off.
  */
+/** Hiding the soft keyboard (back gesture, the keyboard's own hide key) ends typing. */
 @Composable
-private fun KeyCapture(
+internal fun EndTypingWhenImeHides(isTyping: Boolean, onEnd: () -> Unit) {
+    val density = LocalDensity.current
+    val imeVisible = WindowInsets.ime.getBottom(density) > 0
+    var sawIme by remember { mutableStateOf(false) }
+    val currentOnEnd by rememberUpdatedState(onEnd)
+    LaunchedEffect(isTyping, imeVisible) {
+        when {
+            !isTyping -> sawIme = false
+            imeVisible -> sawIme = true
+            sawIme -> {
+                sawIme = false
+                currentOnEnd()
+            }
+        }
+    }
+}
+
+@Composable
+internal fun KeyCapture(
     isActive: Boolean,
     onText: (String) -> Unit,
     onDelete: () -> Unit,

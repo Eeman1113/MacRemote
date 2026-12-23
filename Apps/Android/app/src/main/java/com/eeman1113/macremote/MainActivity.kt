@@ -1,5 +1,7 @@
 package com.eeman1113.macremote
 
+import android.content.Context
+import android.content.pm.ActivityInfo
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -20,6 +22,8 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
+        // Portrait on phones; the Window tab allows landscape while it's on screen.
+        requestedOrientation = defaultOrientation(this)
         val client = (application as MacRemoteApp).client
         setContent {
             val settings = remember { RemoteSettings(applicationContext) }
@@ -29,5 +33,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    companion object {
+        /** Phones stay portrait outside Window, like the iPhone app; tablets rotate freely. */
+        fun defaultOrientation(context: Context): Int =
+            if (context.resources.configuration.smallestScreenWidthDp >= 600) ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+            else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
     }
 }

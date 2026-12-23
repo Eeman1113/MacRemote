@@ -22,6 +22,7 @@ class RemoteSettings(context: Context) {
     private var _naturalScrolling by mutableStateOf(prefs.getBoolean(KEY_NATURAL_SCROLLING, true))
     private var _haptics by mutableStateOf(prefs.getBoolean(KEY_HAPTICS, true))
     private var _swipeBetweenPages by mutableStateOf(prefs.getBoolean(KEY_SWIPE_BETWEEN_PAGES, true))
+    private var _windowShowsStats by mutableStateOf(prefs.getBoolean(KEY_WINDOW_SHOWS_STATS, false))
 
     /** Pointer gain multiplier, [POINTER_SPEED_RANGE]. */
     var pointerSpeed: Float
@@ -59,12 +60,22 @@ class RemoteSettings(context: Context) {
             prefs.edit().putBoolean(KEY_SWIPE_BETWEEN_PAGES, value).apply()
         }
 
+    /** Window shows its stream details panel. */
+    var windowShowsStats: Boolean
+        get() = _windowShowsStats
+        set(value) {
+            if (value == _windowShowsStats) return
+            _windowShowsStats = value
+            prefs.edit().putBoolean(KEY_WINDOW_SHOWS_STATS, value).apply()
+        }
+
     companion object {
         const val PREFS_NAME = "settings"
         const val KEY_POINTER_SPEED = "pointerSpeed"
         const val KEY_NATURAL_SCROLLING = "naturalScrolling"
         const val KEY_HAPTICS = "haptics"
         const val KEY_SWIPE_BETWEEN_PAGES = "swipeBetweenPages"
+        const val KEY_WINDOW_SHOWS_STATS = "windowShowsStats"
         const val DEFAULT_POINTER_SPEED = 1.6f
         val POINTER_SPEED_RANGE = 0.6f..3.5f
     }
