@@ -322,9 +322,10 @@ final class WindowStreamModel {
     /// - Reduced: the network has pushed it below what the viewer could show.
     var qualityLabel: String? {
         guard let info, phase == .streaming else { return nil }
-        return "\(Self.qualityTier(streamLongEdge: max(info.width, info.height),
-                                   displayLongEdge: max(info.display.pixelWidth, info.display.pixelHeight),
-                                   viewport: lastViewport)) \(info.framesPerSecond) fps"
+        let tier = Self.qualityTier(streamLongEdge: max(info.width, info.height),
+                                    displayLongEdge: max(info.display.pixelWidth, info.display.pixelHeight),
+                                    viewport: lastViewport)
+        return "\(tier) \(info.framesPerSecond) fps"
     }
 
     static func qualityTier(streamLongEdge: Int, displayLongEdge: Int, viewport: WindowViewport?) -> String {
