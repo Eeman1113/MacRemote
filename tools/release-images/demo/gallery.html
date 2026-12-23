@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gallery</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; }
+  body {
+    font-family: -apple-system, system-ui, sans-serif; color: #fff;
+    background: linear-gradient(160deg, #150f38, #0b1330);
+    -webkit-font-smoothing: antialiased;
+  }
+  .hero {
+    position: absolute; inset: 0 0 auto 0; height: 640px; overflow: hidden;
+    background:
+      radial-gradient(900px 520px at 22% 40%, #ff6aa8 0%, transparent 60%),
+      radial-gradient(1000px 600px at 70% 30%, #7a5cff 0%, transparent 62%),
+      radial-gradient(800px 600px at 95% 90%, #2f8bff 0%, transparent 60%),
+      linear-gradient(180deg, #2b1a6b, #12123a);
+  }
+  .hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 45%, #110f33 100%); }
+  .sun { position: absolute; width: 360px; height: 360px; border-radius: 50%; left: 1160px; top: 120px;
+    background: radial-gradient(circle at 40% 35%, #ffe3a3, #ff8a6b 55%, #ff4f8f 100%); box-shadow: 0 0 160px 40px rgba(255,120,150,.45); }
+  .ridge { position: absolute; left: -10%; width: 120%; border-radius: 50% 50% 0 0; }
+  .r1 { top: 380px; height: 520px; background: #3b2a8f; opacity: .85; transform: rotate(-3deg); }
+  .r2 { top: 450px; height: 520px; background: #241d6b; transform: rotate(2deg); }
+  .r3 { top: 520px; height: 520px; background: #17154c; }
+  .title { position: absolute; left: 120px; top: 170px; z-index: 2; }
+  .title small { font-size: 18px; letter-spacing: .2em; text-transform: uppercase; opacity: .8; font-weight: 600; }
+  .title h1 { font-size: 108px; letter-spacing: -0.035em; font-weight: 800; line-height: .98; margin-top: 14px; }
+  .title p { font-size: 22px; opacity: .85; margin-top: 18px; max-width: 620px; line-height: 1.5; }
+  .btns { display: flex; gap: 14px; margin-top: 30px; }
+  .btn { padding: 15px 28px; border-radius: 999px; background: #fff; color: #1b1450; font-weight: 700; font-size: 18px; }
+  .btn.ghost { background: rgba(255,255,255,.16); color: #fff; border: 1px solid rgba(255,255,255,.35); }
+  .row { position: absolute; left: 120px; right: 120px; top: 680px; }
+  .row h2 { font-size: 24px; font-weight: 700; margin-bottom: 18px; display: flex; justify-content: space-between; }
+  .row h2 span { font-size: 16px; opacity: .6; font-weight: 500; }
+  .tiles { display: grid; grid-template-columns: repeat(6, 1fr); gap: 22px; }
+  .tile { height: 210px; border-radius: 22px; position: relative; overflow: hidden; box-shadow: 0 18px 40px rgba(0,0,0,.35); }
+  .tile b { position: absolute; left: 18px; bottom: 16px; font-size: 17px; }
+  .tile i { position: absolute; left: 18px; bottom: 40px; font-style: normal; font-size: 12px; opacity: .8; letter-spacing: .1em; text-transform: uppercase; }
+  .a { background: radial-gradient(circle at 30% 30%, #ffb36b, #ff4f8f 60%, #6a2bd9); }
+  .b { background: radial-gradient(circle at 70% 20%, #7ee7ff, #3a7bff 55%, #2a1a7a); }
+  .c { background: radial-gradient(circle at 50% 80%, #3ddc97, #1f8a8a 55%, #13245a); }
+  .d { background: radial-gradient(circle at 20% 80%, #c79bff, #7a5cff 50%, #1f1660); }
+  .e { background: radial-gradient(circle at 80% 70%, #ffe08a, #ff7a59 50%, #6b1f5c); }
+  .f { background: radial-gradient(circle at 40% 40%, #9fb4ff, #5d5cff 55%, #19164a); }
+</style>
+</head>
+<body>
+  <div class="hero"><div class="sun"></div><div class="ridge r1"></div><div class="ridge r2"></div><div class="ridge r3"></div></div>
+  <div class="title">
+    <small>Now showing</small>
+    <h1>Golden Hour</h1>
+    <p>A slow drive through neon valleys at dusk. Watch it on the big screen, keep the controls in your hand.</p>
+    <div class="btns"><div class="btn">Play</div><div class="btn ghost">Add to Up Next</div></div>
+  </div>
+  <div class="row">
+    <h2>Continue watching <span>See all</span></h2>
+    <div class="tiles">
+      <div class="tile a"><i>Episode 3</i><b>Neon Coast</b></div>
+      <div class="tile b"><i>Documentary</i><b>Deep Blue</b></div>
+      <div class="tile c"><i>Series</i><b>Northern Lights</b></div>
+      <div class="tile d"><i>Concert</i><b>Late Summer Live</b></div>
+      <div class="tile e"><i>Film</i><b>Ember</b></div>
+      <div class="tile f"><i>Ambient</i><b>Night Drive</b></div>
+    </div>
+  </div>
+</body>
+</html>

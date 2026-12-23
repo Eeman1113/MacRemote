@@ -9,3 +9,6 @@
 build/
 DerivedData/
 xcuserdata/
+# Raw phone captures for release images (large, regenerate with capture.sh)
+tools/release-images/captures/
+tools/release-images/raw/
