@@ -125,6 +125,100 @@ Free, open-source app that turns your iPhone or Android phone into a trackpad wi
 4. No account, no cloud, no ads. Paired with a 6-digit code and end-to-end encrypted over your Wi-Fi.
 5. MIT licensed. Mac (Intel + Apple Silicon), Android APK, iPhone via Xcode: github.com/Eeman1113/MacRemote
 
+## Window launch (0.5.0)
+
+Window is a bigger story than the original launch: "see your Mac's screen on your phone, zoom into the text, tap to click". Post these after v0.5.0 is published and the images in `docs/assets/window/` are live. If the Show HN above hasn't gone out yet, lead with Window there instead of posting twice: HN and r/macapps each get one developer post, so use the drafts below *in place of* the earlier ones, not in addition.
+
+Facts to stay inside (all true for 0.5.0): local network only; same pairing and encryption as the rest of the app; nothing recorded; capture only while Window is open, stops a few seconds after you leave; eye icon and Stop button on the Mac; Screen & System Audio Recording permission required; up to 30 fps; no audio; iPhone app still built in Xcode or sideloaded. Don't call it "remote desktop from anywhere", "4K 60 fps" or "zero latency".
+
+### X / Bluesky / Threads
+
+Single post (under 280 characters):
+
+```
+MacRemote 0.5.0 adds Window: your Mac's screen, live on your iPhone or Android. Pinch to zoom and the stream switches to native pixels, so small text is actually readable. Tap to click. Local network only, encrypted, nothing recorded. Free and open source.
+github.com/Eeman1113/MacRemote
+```
+
+Attach `window-hero.jpg`, or a 15-second clip: pinch into a line of small text, switch to Control, tap a button on the Mac.
+
+Optional follow-ups for a thread:
+
+1. When you zoom in, the Mac re-encodes at the display's native resolution instead of upscaling a small stream. When the screen goes still, it sends a sharper copy.
+2. On a slow network it skips frames instead of queueing them, so you always see the screen as it is now.
+3. Privacy: same 6-digit pairing and ChaCha20-Poly1305 session as the rest of the app. The Mac's menu-bar icon turns into an eye while anyone is viewing, with a Stop button.
+4. Also in 0.5.0: AirDrop works again while MacRemote is open. The app now uses your Wi-Fi first and only falls back to the direct Wi-Fi link AirDrop shares.
+
+### Reddit: r/macapps
+
+Title:
+
+```
+[OS] MacRemote 0.5.0: see your Mac's screen on your iPhone or Android, zoom into small text, tap to click (free, local, encrypted)
+```
+
+Body:
+
+```
+I'm the developer. MacRemote is a free, MIT-licensed app that turns your phone into a remote for your Mac (trackpad with MacBook gestures, keyboard, media controls). 0.5.0 adds Window: a live view of the Mac's screen.
+
+What it does:
+- Pinch to zoom, pan, double-tap, full screen, landscape
+- When you zoom in, the Mac switches the stream to the display's native pixels, so small text is real detail, not an upscale
+- View mode (just look) and Control mode (tap clicks where you tap, touch and hold right-clicks)
+- Switch between displays; trackpad and keyboard panels built in
+- Hardware H.264 (VideoToolbox on the Mac, hardware decoding on the phone); bitrate, frame rate and resolution adapt to your Wi-Fi
+
+Privacy:
+- Same pairing (6-digit code) and end-to-end encryption as the rest of the app
+- Local network only, no cloud, nothing recorded
+- The Mac only captures while Window is open; the menu-bar icon becomes an eye while someone is viewing, with a Stop button
+
+Honest limits: local network only (not an internet remote desktop), up to 30 fps, no audio, needs the Screen Recording permission. The Mac app isn't notarized yet, and the iPhone app is built in Xcode or sideloaded (not on the App Store). Android is a normal APK; if you installed an earlier one, uninstall it once, because 0.5.0 is signed with a new key.
+
+Also fixed: AirDrop was unreliable while MacRemote was open. It now uses your Wi-Fi network first and only falls back to direct Wi-Fi when needed.
+
+GitHub: https://github.com/Eeman1113/MacRemote
+Window guide: https://eeman1113.github.io/MacRemote/see-mac-screen-on-iphone/
+
+Feedback welcome, especially on how readable text is on your displays.
+```
+
+Attach `window-hero.jpg` plus `window-zoom.jpg`, or the short clip.
+
+### Show HN
+
+**Title** (under 80 characters):
+
+```
+Show HN: MacRemote – see and control your Mac's screen from your phone, locally
+```
+
+**URL:** https://github.com/Eeman1113/MacRemote
+
+**First comment:**
+
+```
+Hi HN. MacRemote started as a phone-as-trackpad app for my Mac (MacBook gestures, keyboard, now-playing controls). The new release adds Window: the Mac's screen, live on an iPhone or Android phone, on your local network.
+
+A few things that were more interesting to build than I expected:
+
+- Zoom-aware resolution. The overview only sends about as many pixels as the phone's viewer has. When you pinch past about 1.6x, the Mac switches the stream to the display's native pixels at a lower frame rate (with hysteresis so it doesn't flap), so small text is real detail rather than an upscale.
+- Backpressure instead of buffering. The Mac caps frames and bytes in flight and skips capture frames when the phone falls behind, so the picture stays current rather than drifting seconds behind.
+- Adaptation. Bitrate drops 25% on rising delay or backed-up frames and climbs 15% after calm periods; resolution steps down a ladder only after sustained congestion. When the screen goes still, it re-encodes the last frame at higher quality.
+- Encoding is H.264 through VideoToolbox; decoding is hardware on the phone (VideoToolbox on iOS, MediaCodec on Android).
+
+Security: the video is binary frames inside the same session as the control commands: X25519 pairing with a 6-digit code you confirm on both screens, then ChaCha20-Poly1305 with per-direction keys. Nothing leaves the LAN, nothing is recorded, capture only runs while the viewer is open, and the Mac's menu-bar icon turns into an eye with a Stop button while anyone watches.
+
+Limits, to be upfront: LAN only (this is not an internet remote desktop), up to 30 fps, no audio, and it needs the macOS Screen Recording permission. The Mac app isn't notarized yet and the iPhone app isn't on the App Store (build with Xcode or sideload). Android is a plain APK.
+
+One unrelated fix that might be useful to others: always keeping the AWDL (peer-to-peer Wi-Fi) path open made AirDrop unreliable. It's now opt-in, with an automatic fallback only when the Mac isn't found on the network within a few seconds.
+
+Happy to answer questions about the streaming pipeline or the protocol.
+```
+
+Edit the first line to your own words before posting.
+
 ## Demo video
 
 The one asset still missing is a short clip of the phone moving the Mac, and it converts better than any screenshot. It needs a real phone and Mac, so you have to film it yourself.

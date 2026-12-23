@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="google-site-verification" content="I7ao-89Yk5a8bA597rj06Kcqn1-vRn4gHLVOQQesCr8" />
 <title>MacRemote – Control your Mac from your iPhone or Android</title>
-<meta name="description" content="Free, open-source app that turns your iPhone or Android phone into a remote, trackpad and keyboard for your Mac. Local Wi-Fi, encrypted, no account.">
+<meta name="description" content="Free, open-source app that turns your iPhone or Android into a remote, trackpad, keyboard and live screen viewer for your Mac. Local Wi-Fi, encrypted, no account.">
 <link rel="canonical" href="https://eeman1113.github.io/MacRemote/">
 <meta name="theme-color" content="#08071a">
 <meta name="color-scheme" content="dark">
@@ -15,7 +15,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="MacRemote">
 <meta property="og:title" content="MacRemote – Control your Mac from your iPhone or Android">
-<meta property="og:description" content="Free, open-source app that turns your iPhone or Android phone into a remote, trackpad and keyboard for your Mac. Local Wi-Fi, encrypted, no account.">
+<meta property="og:description" content="Free, open-source app that turns your iPhone or Android into a remote, trackpad, keyboard and live screen viewer for your Mac. Local Wi-Fi, encrypted, no account.">
 <meta property="og:url" content="https://eeman1113.github.io/MacRemote/">
 <meta property="og:image" content="https://eeman1113.github.io/MacRemote/assets/social-preview.png">
 <meta property="og:image:width" content="1280">
@@ -23,14 +23,14 @@
 <meta property="og:image:alt" content="MacRemote app screens on a phone: media, trackpad, keyboard, controls and Macs tabs">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="MacRemote – Control your Mac from your iPhone or Android">
-<meta name="twitter:description" content="Free, open-source app that turns your iPhone or Android phone into a remote, trackpad and keyboard for your Mac. Local Wi-Fi, encrypted, no account.">
+<meta name="twitter:description" content="Free, open-source app that turns your iPhone or Android into a remote, trackpad, keyboard and live screen viewer for your Mac. Local Wi-Fi, encrypted, no account.">
 <meta name="twitter:image" content="https://eeman1113.github.io/MacRemote/assets/social-preview.png">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
   "name": "MacRemote",
-  "description": "MacRemote turns an iPhone or Android phone into a remote for a Mac: media controls with now playing, MacBook-style trackpad gestures, keyboard, volume, brightness and app controls over local Wi-Fi with end-to-end encryption.",
+  "description": "MacRemote turns an iPhone or Android phone into a remote for a Mac: media controls with now playing, MacBook-style trackpad gestures, keyboard, volume, brightness and app controls, and Window, a live view of the Mac's screen with pinch to zoom, display switching and tap to click. It works over the local network with end-to-end encryption.",
   "url": "https://eeman1113.github.io/MacRemote/",
   "applicationCategory": "UtilitiesApplication",
   "operatingSystem": "macOS 15, iOS 26.1, Android 8",
@@ -47,12 +47,30 @@
     "https://github.com/Eeman1113/MacRemote/releases/latest/download/MacRemote.ipa"
   ],
   "installUrl": "https://github.com/Eeman1113/MacRemote/releases",
+  "featureList": [
+    "Window: live view of the Mac's screen on iPhone and Android",
+    "Pinch to zoom into small text, with the stream switching to the display's native pixels when zoomed in",
+    "Switch between the Mac's displays",
+    "Control mode: tap to click where you tap, touch and hold to right-click",
+    "Adaptive hardware H.264 streaming that follows the network",
+    "MacBook-style trackpad gestures: Mission Control, App Exposé, Spaces, pinch to zoom",
+    "Media remote with now playing for Spotify, Apple Music and YouTube",
+    "Keyboard with modifier keys and shortcuts",
+    "Volume, brightness, lock, sleep and app launcher",
+    "Pairing with a 6-digit code and end-to-end encryption",
+    "Local network only: no account, no cloud",
+    "Connection setting that keeps AirDrop working"
+  ],
   "screenshot": [
     "https://eeman1113.github.io/MacRemote/assets/screenshots/media.jpg",
     "https://eeman1113.github.io/MacRemote/assets/screenshots/trackpad.jpg",
     "https://eeman1113.github.io/MacRemote/assets/screenshots/keyboard.jpg",
     "https://eeman1113.github.io/MacRemote/assets/screenshots/controls.jpg",
-    "https://eeman1113.github.io/MacRemote/assets/screenshots/macs.jpg"
+    "https://eeman1113.github.io/MacRemote/assets/screenshots/macs.jpg",
+    "https://eeman1113.github.io/MacRemote/assets/window/window-hero.jpg",
+    "https://eeman1113.github.io/MacRemote/assets/window/window-zoom.jpg",
+    "https://eeman1113.github.io/MacRemote/assets/window/window-split.jpg",
+    "https://eeman1113.github.io/MacRemote/assets/window/window-displays.jpg"
   ],
   "image": "https://eeman1113.github.io/MacRemote/assets/icon-512.png",
   "author": {
@@ -70,7 +88,7 @@
   "@type": "WebSite",
   "name": "MacRemote",
   "url": "https://eeman1113.github.io/MacRemote/",
-  "description": "Free, open-source app that turns your iPhone or Android phone into a remote, trackpad and keyboard for your Mac. Local Wi-Fi, encrypted, no account.",
+  "description": "Free, open-source app that turns your iPhone or Android into a remote, trackpad, keyboard and live screen viewer for your Mac. Local Wi-Fi, encrypted, no account.",
   "inLanguage": "en"
 }
 </script>
@@ -113,6 +131,30 @@
     },
     {
       "@type": "Question",
+      "name": "Can I see my Mac's screen on my iPhone or Android phone?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. The Window tab shows the Mac's screen live on the phone. Pinch to zoom into small text, pan, switch between the Mac's displays, and switch to Control mode to click exactly where you tap. It works on your local network only, and the Mac needs the Screen & System Audio Recording permission for MacRemote Host."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Is my Mac's screen recorded when I use Window?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. Window is a live stream from the Mac to your paired phone, end-to-end encrypted, over your local network. Nothing is saved on the Mac or the phone and nothing goes to a server. The Mac only captures while Window is open, stops a few seconds after you leave it, shows an eye in the menu bar while someone is viewing, and has a Stop button."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Does MacRemote affect AirDrop?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Not since version 0.5.0. Earlier versions always kept a direct Wi-Fi link open, the same link AirDrop uses, which could make AirDrop unreliable. Now the iPhone and the Mac use your Wi-Fi network first and only fall back to direct Wi-Fi if they can't find each other within about 4 seconds. You can also choose Wi-Fi Only in the Connection setting."
+      }
+    },
+    {
+      "@type": "Question",
       "name": "Does MacRemote work on Intel Macs and macOS Sequoia?",
       "acceptedAnswer": {
         "@type": "Answer",
@@ -148,7 +190,7 @@
       "name": "Can I use one phone with more than one Mac?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Yes. The Macs tab lists every Mac running MacRemote Host on your network. Pair each one once and switch between them in the Macs tab. Each Mac shows your phone under Trusted Devices, where you can remove it at any time."
+        "text": "Yes. The Macs screen lists every Mac running MacRemote Host on your network. Pair each one once and switch between them there; on iPhone, tap the Mac's name at the top of any screen to open it. Each Mac shows your phone under Trusted Devices, where you can remove it at any time."
       }
     },
     {
@@ -169,6 +211,7 @@
   <div class="wrap">
     <a class="brand" href="./"><img src="assets/icon-256.png" alt="" width="30" height="30">MacRemote</a>
     <nav class="nav" aria-label="Main">
+      <a class="hide-sm" href="#window">Window</a>
       <a class="hide-sm" href="#features">Features</a>
       <a class="hide-sm" href="#guides">Guides</a>
       <a class="hide-sm" href="https://github.com/Eeman1113/MacRemote">GitHub</a>
@@ -181,7 +224,7 @@
   <div class="wrap">
     <ul class="badges"><li>Free and open source</li><li>No account</li><li>No ads</li><li>iPhone and Android</li></ul>
     <h1>Remotely control your Mac from <span class="grad-text">anywhere in your room</span></h1>
-    <p class="lead">MacRemote turns your iPhone or Android phone into a media remote, MacBook-style trackpad and keyboard for your Mac. It runs on your local Wi-Fi, end-to-end encrypted, with no cloud and no subscription.</p>
+    <p class="lead">MacRemote turns your iPhone or Android phone into a media remote, MacBook-style trackpad and keyboard for your Mac, and now shows the Mac&#x27;s screen live with <a href="#window">Window</a>. It runs on your local Wi-Fi, end-to-end encrypted, with no cloud and no subscription.</p>
     <div class="btn-row">
       <a class="btn" href="https://github.com/Eeman1113/MacRemote/releases/latest/download/MacRemoteHost.dmg">Download for Mac</a>
       <a class="btn ghost" href="https://github.com/Eeman1113/MacRemote/releases/latest/download/MacRemote.apk">Get the Android app</a>
@@ -203,7 +246,7 @@
         <p class="muted">Menu-bar app for macOS 15 Sequoia or newer. Universal: Intel and Apple Silicon.</p>
         <ul class="small muted">
           <li>Not notarized yet: the first time, right-click the app and choose <strong>Open</strong>.</li>
-          <li>Needs <strong>Accessibility</strong> permission to move the pointer and press keys.</li>
+          <li>Needs <strong>Accessibility</strong> permission to move the pointer and press keys. Window also needs <strong>Screen Recording</strong>, asked the first time you use it.</li>
         </ul>
         <a class="btn" href="https://github.com/Eeman1113/MacRemote/releases/latest/download/MacRemoteHost.dmg">Download .dmg</a>
         <p class="alt"><a href="https://github.com/Eeman1113/MacRemote/releases/latest/download/MacRemoteHost-Intel.dmg">Intel-only .dmg</a> (smaller download)</p>
@@ -212,6 +255,7 @@
         <h3>Android</h3>
         <p class="muted">Android 8 or newer. The APK doesn't expire.</p>
         <ul class="small muted">
+          <li><strong>Had an earlier version?</strong> Uninstall it once before installing 0.5.0, which is signed with a new key. Later updates install normally.</li>
           <li>Allow your browser or Files app to <strong>install unknown apps</strong>.</li>
           <li>If Play Protect warns, tap <strong>More details › Install anyway</strong>.</li>
         </ul>
@@ -232,11 +276,36 @@
   </div>
 </section>
 
+<section id="window">
+  <div class="wrap">
+    <p class="eyebrow">New: Window</p>
+    <h2>Window: your Mac&#x27;s screen, live on your phone</h2>
+    <p class="lead">Check what&#x27;s on the Mac from the couch, read small text across the room, and click it without getting up. Window is a new tab on iPhone and Android.</p>
+    <figure class="wide-figure"><img src="assets/window/window-hero.jpg" loading="lazy" decoding="async" alt="MacRemote Window tab on an iPhone showing the Mac&#x27;s desktop live, with the LIVE quality badge, the display picker and the View and Control switch"></figure>
+    <div class="grid three" style="margin-top:28px">
+      <div class="card"><h3>Zoom into small text</h3><p>Pinch to zoom and pan, double-tap to zoom in or out, or tap Fit to Screen. When you zoom in, the Mac switches the stream to the display&#x27;s native pixels, so small text is really there instead of being blown up.</p></div>
+      <div class="card"><h3>View or Control</h3><p>In View mode your fingers only zoom and pan. In Control mode a tap clicks exactly where you tap, touch and hold right-clicks, and dragging moves the pointer. Trackpad and keyboard panels are built in.</p></div>
+      <div class="card"><h3>Every display</h3><p>Pick which of the Mac&#x27;s displays to show from the top bar. Go full screen or turn the phone sideways for a bigger picture.</p></div>
+      <div class="card"><h3>Screen above the trackpad</h3><p>Go from Window to the Trackpad tab and the live screen sits above a smaller trackpad, so you can watch the pointer as you move it. One button turns it on or off.</p></div>
+      <div class="card"><h3>Adapts to your Wi-Fi</h3><p>Hardware H.264 (VideoToolbox on the Mac and iPhone, MediaCodec on Android). Resolution, frame rate (up to 30 fps) and bitrate follow the network. A still screen sharpens after a moment, and late frames are skipped, not queued, so it stays live.</p></div>
+      <div class="card"><h3>Private, and you can see it</h3><p>Same pairing and encryption as the rest of MacRemote. Video stays on your local network and nothing is recorded. The Mac&#x27;s menu-bar icon turns into an eye while someone is viewing, with a Stop button.</p></div>
+    </div>
+  </div>
+  <div class="wrap"><div class="shots">
+<figure><img src="assets/window/window-zoom.jpg" loading="lazy" decoding="async" alt="Window zoomed in on a Mac app, with small text sharp and readable on the iPhone"><figcaption>Zoom into small text</figcaption></figure>
+<figure><img src="assets/window/window-split.jpg" loading="lazy" decoding="async" alt="Trackpad tab in split view: the live Mac screen on top and a smaller trackpad below"><figcaption>Screen above the trackpad</figcaption></figure>
+<figure><img src="assets/window/window-displays.jpg" loading="lazy" decoding="async" alt="Window&#x27;s display picker listing the Mac&#x27;s built-in display and an external display with their resolutions"><figcaption>Pick a display</figcaption></figure>
+  </div></div>
+  <div class="wrap">
+    <p class="small muted">Window needs the latest MacRemote Host and the macOS <strong>Screen &amp; System Audio Recording</strong> permission for MacRemote Host (separate from Accessibility). It works on your local network only and doesn&#x27;t stream audio. <a href="see-mac-screen-on-iphone/">How to see your Mac&#x27;s screen on your iPhone or Android phone</a></p>
+  </div>
+</section>
+
 <section id="screenshots">
   <div class="wrap center">
     <p class="eyebrow">Screenshots</p>
-    <h2>Five tabs, one remote</h2>
-    <p class="lead">The same tabs on iPhone and Android: Media, Trackpad, Keyboard, Controls and Macs.</p>
+    <h2>One remote, every tab</h2>
+    <p class="lead">The same tabs on iPhone and Android: Media, Trackpad, Keyboard, Controls and the new Window, plus Macs for pairing.</p>
   </div>
   <div class="wrap"><div class="shots">
 <figure><img src="assets/screenshots/media.jpg" width="603" height="1311" loading="lazy" decoding="async" alt="Media tab showing now-playing artwork, track title, seek bar and play, pause and skip buttons"><figcaption>Media</figcaption></figure>
@@ -262,7 +331,7 @@
 </div>
 <div class="feature">
 <figure><img src="assets/screenshots/keyboard.jpg" width="603" height="1311" loading="lazy" decoding="async" alt="Keyboard tab with live typing field, modifier keys, arrow keys and shortcut buttons"></figure>
-<div><p class="eyebrow">Keyboard tab</p><h3 style="font-size:1.5rem">Keyboard: type on your Mac from the couch</h3><ul><li>Live typing: characters appear on the Mac as you type.</li><li>Modifier keys (⌘, ⌥, ⌃, ⇧) and arrow keys.</li><li>One-tap shortcuts such as copy, paste, undo, Spotlight and switch app.</li></ul></div>
+<div><p class="eyebrow">Keyboard tab</p><h3 style="font-size:1.5rem">Keyboard: type on your Mac from the couch</h3><ul><li>Live typing: characters appear on the Mac as you type, with a blinking cursor in the preview and a Clear button.</li><li>Modifier keys (⌘, ⌥, ⌃, ⇧) and arrow keys.</li><li>One-tap shortcuts such as copy, paste, undo, Spotlight and switch app.</li></ul></div>
 </div>
 <div class="feature flip">
 <figure><img src="assets/screenshots/controls.jpg" width="603" height="1311" loading="lazy" decoding="async" alt="Controls tab with volume, mute, brightness, lock, sleep and app launch buttons"></figure>
@@ -270,7 +339,7 @@
 </div>
 <div class="feature">
 <figure><img src="assets/screenshots/macs.jpg" width="603" height="1311" loading="lazy" decoding="async" alt="Macs tab listing paired and nearby Macs"></figure>
-<div><p class="eyebrow">Macs tab</p><h3 style="font-size:1.5rem">Macs: pair once, switch any time</h3><ul><li>Nearby Macs appear automatically over Bonjour.</li><li>Pair with a 6-digit code shown on both screens.</li><li>Pair more than one Mac and switch between them. Reconnects automatically.</li></ul></div>
+<div><p class="eyebrow">Macs</p><h3 style="font-size:1.5rem">Macs: pair once, switch any time</h3><ul><li>Nearby Macs appear automatically over Bonjour. On iPhone, tap the Mac&#x27;s name at the top of any screen to open Macs.</li><li>Pair with a 6-digit code shown on both screens.</li><li>Pair more than one Mac and switch between them. Reconnects automatically.</li><li>Connection setting on iPhone and Mac: Automatic uses your Wi-Fi network first, so AirDrop keeps working.</li></ul></div>
 </div>
   </div>
 </section>
@@ -305,9 +374,9 @@
     <p class="eyebrow">How it works</p>
     <h2>Set up in three steps</h2>
     <ol class="steps row">
-      <li><h3>Install the host on your Mac</h3><p>Download MacRemote Host, drag it to Applications, open it with right-click › Open, and turn it on in System Settings › Privacy &amp; Security › Accessibility. A remote icon appears in the menu bar.</p></li>
-      <li><h3>Pair with a 6-digit code</h3><p>Open MacRemote on your phone and tap your Mac in the Macs tab. Check that the 6-digit code matches on both screens, tap Codes Match on the phone and click Pair on the Mac.</p></li>
-      <li><h3>Control your Mac</h3><p>Use the Media, Trackpad, Keyboard and Controls tabs. From now on the app reconnects by itself whenever you open it on the same Wi-Fi.</p></li>
+      <li><h3>Install the host on your Mac</h3><p>Download MacRemote Host, drag it to Applications, open it with right-click › Open, and turn it on in System Settings › Privacy &amp; Security › Accessibility. A remote icon appears in the menu bar. For Window, also allow Screen &amp; System Audio Recording when the Mac asks.</p></li>
+      <li><h3>Pair with a 6-digit code</h3><p>Open MacRemote on your phone, tap Choose a Mac, and tap your Mac. Check that the 6-digit code matches on both screens, tap Codes Match on the phone and click Pair on the Mac.</p></li>
+      <li><h3>Control your Mac</h3><p>Use the Media, Trackpad, Keyboard, Controls and Window tabs. From now on the app reconnects by itself whenever you open it on the same Wi-Fi.</p></li>
     </ol>
   </div>
 </section>
@@ -320,6 +389,7 @@
       <div class="card"><h3>Local only</h3><p>Your phone finds the Mac with Bonjour on your Wi-Fi and connects directly. No cloud servers, no account, no analytics, no ads, no subscription.</p></div>
       <div class="card"><h3>Paired with a code you check</h3><p>Pairing uses an X25519 key exchange with a commit-then-reveal step and a 6-digit code shown on both screens. Neither device trusts the other until you confirm it on both.</p></div>
       <div class="card"><h3>Encrypted sessions</h3><p>Every session uses ChaCha20-Poly1305 with per-direction keys. Replayed, reordered or tampered messages close the connection. Keys stay in the Keychain or Android Keystore on each device.</p></div>
+      <div class="card"><h3>Screen viewing you can see and stop</h3><p>Window video travels inside the same encrypted session and never leaves your network. The Mac only captures while Window is open, stops a few seconds after you leave or when the Mac sleeps, shows an eye in the menu bar and who is watching, and has a Stop button. Nothing is recorded.</p></div>
       <div class="card"><h3>A host that says no</h3><p>The Mac validates every command, only presses allowlisted keys, only launches allowlisted apps, and never runs shell commands from the phone. You can remove a phone from Trusted Devices at any time.</p></div>
     </div>
     <p class="small muted" style="margin-top:16px">Read the full <a href="https://github.com/Eeman1113/MacRemote#security-design">security design</a> and the source code on GitHub.</p>
@@ -341,7 +411,7 @@
 <tr><th scope="row">KDE Connect</th><td>Free</td><td><span class="yes">Yes</span></td><td>None</td><td>Yes</td><td>Linux first</td><td>Not required</td></tr>
 </tbody>
 </table></div>
-    <p style="margin-top:18px">What MacRemote focuses on: it is built only for the Mac, so its trackpad copies MacBook gestures (Mission Control, App Exposé, Spaces, Show Desktop, Look Up), its Media tab shows now-playing artwork and a seek bar for Spotify, Music and YouTube, and every phone is paired with a 6-digit code and an end-to-end encrypted session. Where others are ahead: they are in the app stores, and Remote Mouse, Unified Remote and KDE Connect also control Windows or Linux computers. Other Mac remotes include Mobile Mouse (paid Pro version) and Remote for Mac by Aexol ($2.99, Apple Silicon only, at time of writing).</p>
+    <p style="margin-top:18px">What MacRemote focuses on: it is built only for the Mac, so its trackpad copies MacBook gestures (Mission Control, App Exposé, Spaces, Show Desktop, Look Up), its Media tab shows now-playing artwork and a seek bar for Spotify, Music and YouTube, its Window tab shows the Mac&#x27;s screen live with zoom into native-resolution text, and every phone is paired with a 6-digit code and an end-to-end encrypted session. Where others are ahead: they are in the app stores, and Remote Mouse, Unified Remote and KDE Connect also control Windows or Linux computers. Other Mac remotes include Mobile Mouse (paid Pro version) and Remote for Mac by Aexol ($2.99, Apple Silicon only, at time of writing).</p>
     <p><a href="remote-mouse-alternative/">Read the full Remote Mouse and Unified Remote comparison</a></p>
   </div>
 </section>
@@ -351,6 +421,7 @@
     <p class="eyebrow">Guides</p>
     <h2>How-to guides</h2>
     <div class="grid two">
+<a class="card" style="text-decoration:none;display:block" href="see-mac-screen-on-iphone/"><h3>See your Mac&#x27;s screen on your iPhone or Android phone</h3><p class="muted small">New: Window guide</p></a>
 <a class="card" style="text-decoration:none;display:block" href="control-mac-from-iphone/"><h3>How to control your Mac from your iPhone (free)</h3><p class="muted small">Step-by-step guide</p></a>
 <a class="card" style="text-decoration:none;display:block" href="android-phone-as-mac-trackpad/"><h3>Use your Android phone as a trackpad and keyboard for your Mac</h3><p class="muted small">Step-by-step guide</p></a>
 <a class="card" style="text-decoration:none;display:block" href="remote-mouse-alternative/"><h3>Free, open-source Remote Mouse alternative for Mac</h3><p class="muted small">Step-by-step guide</p></a>
@@ -367,11 +438,14 @@
 <div class="card"><h3>Can I use my Android phone as a trackpad for my Mac?</h3><p>Yes. The MacRemote Android app (Android 8 or newer) has the same Trackpad tab as the iPhone app, with MacBook-style gestures: tap to click, two-finger tap to right-click, two-finger scroll with momentum, pinch to zoom, and three- or four-finger swipes for Mission Control, App Exposé and Spaces. Download the APK from GitHub Releases and pair it with MacRemote Host.</p></div>
 <div class="card"><h3>Is MacRemote a free alternative to Remote Mouse?</h3><p>Yes. At time of writing, Remote Mouse is free with ads and its Pro features are a subscription. MacRemote is completely free, has no ads, needs no account and is open source. The trade-off: MacRemote only controls Macs, and it is not in the App Store or Play Store yet.</p></div>
 <div class="card"><h3>Does MacRemote need internet?</h3><p>No. MacRemote finds your Mac over your local Wi-Fi network with Bonjour and talks to it directly. There are no cloud servers and no account. The phone and the Mac do need to be on the same Wi-Fi network; it does not work over mobile data or from another building.</p></div>
+<div class="card"><h3>Can I see my Mac&#x27;s screen on my iPhone or Android phone?</h3><p>Yes. The Window tab shows the Mac&#x27;s screen live on the phone. Pinch to zoom into small text, pan, switch between the Mac&#x27;s displays, and switch to Control mode to click exactly where you tap. It works on your local network only, and the Mac needs the Screen &amp; System Audio Recording permission for MacRemote Host.</p></div>
+<div class="card"><h3>Is my Mac&#x27;s screen recorded when I use Window?</h3><p>No. Window is a live stream from the Mac to your paired phone, end-to-end encrypted, over your local network. Nothing is saved on the Mac or the phone and nothing goes to a server. The Mac only captures while Window is open, stops a few seconds after you leave it, shows an eye in the menu bar while someone is viewing, and has a Stop button.</p></div>
+<div class="card"><h3>Does MacRemote affect AirDrop?</h3><p>Not since version 0.5.0. Earlier versions always kept a direct Wi-Fi link open, the same link AirDrop uses, which could make AirDrop unreliable. Now the iPhone and the Mac use your Wi-Fi network first and only fall back to direct Wi-Fi if they can&#x27;t find each other within about 4 seconds. You can also choose Wi-Fi Only in the Connection setting.</p></div>
 <div class="card"><h3>Does MacRemote work on Intel Macs and macOS Sequoia?</h3><p>Yes. MacRemote Host runs on macOS 15 Sequoia or newer, on both Intel and Apple Silicon Macs. The main download is a universal app, and there is also a smaller Intel-only download. On macOS 15 it uses standard macOS styling; the Liquid Glass look needs macOS 26.</p></div>
 <div class="card"><h3>Is MacRemote safe?</h3><p>Pairing uses an X25519 key exchange and a 6-digit code that you confirm on both the phone and the Mac, so neither device trusts the other until you approve it. Every session is encrypted with ChaCha20-Poly1305, and keys are stored in the Keychain or Android Keystore. The Mac only accepts allowlisted keys and apps and never runs shell commands from the phone. All the code is public on GitHub.</p></div>
 <div class="card"><h3>Why isn&#x27;t MacRemote on the App Store?</h3><p>It hasn&#x27;t been published to the App Store or Google Play yet. For now the Mac app is a direct download that isn&#x27;t notarized (open it the first time with right-click, Open), the Android app is an APK, and the iPhone app is built in Xcode with a free Apple ID or sideloaded with Sideloadly or AltStore. Free Apple ID installs stop opening after 7 days until you reinstall.</p></div>
 <div class="card"><h3>Can I control YouTube or Spotify on my Mac from my phone?</h3><p>Yes. The Media tab shows the song or video title, artwork and a seek bar for Spotify, Apple Music, and YouTube in Safari or Chrome. Play, pause and next track work with any app because MacRemote uses the Mac&#x27;s media keys. The Controls tab adds volume and mute.</p></div>
-<div class="card"><h3>Can I use one phone with more than one Mac?</h3><p>Yes. The Macs tab lists every Mac running MacRemote Host on your network. Pair each one once and switch between them in the Macs tab. Each Mac shows your phone under Trusted Devices, where you can remove it at any time.</p></div>
+<div class="card"><h3>Can I use one phone with more than one Mac?</h3><p>Yes. The Macs screen lists every Mac running MacRemote Host on your network. Pair each one once and switch between them there; on iPhone, tap the Mac&#x27;s name at the top of any screen to open it. Each Mac shows your phone under Trusted Devices, where you can remove it at any time.</p></div>
 <div class="card"><h3>Do I have to pair every time I open the app?</h3><p>No. You pair once with the 6-digit code. After that MacRemote reconnects to your Mac automatically whenever you open the app on the same Wi-Fi network.</p></div>
 </div>
   </div>
@@ -400,6 +474,7 @@
     <div>
       <h2>Guides</h2>
       <ul>
+<li><a href="see-mac-screen-on-iphone/">See your Mac&#x27;s screen on your iPhone or Android phone</a></li>
 <li><a href="control-mac-from-iphone/">How to control your Mac from your iPhone (free)</a></li>
 <li><a href="android-phone-as-mac-trackpad/">Use your Android phone as a trackpad and keyboard for your Mac</a></li>
 <li><a href="remote-mouse-alternative/">Free, open-source Remote Mouse alternative for Mac</a></li>

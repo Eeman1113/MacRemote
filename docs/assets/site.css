@@ -114,6 +114,11 @@ section + section { border-top: 1px solid rgba(255, 255, 255, 0.05); }
 .shots img, .shot img { border-radius: 26px; border: 1px solid var(--border); box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45); }
 .shots figcaption, .shot figcaption { text-align: center; font-size: 0.9rem; color: var(--muted); margin-top: 10px; }
 .shot { margin: 28px auto; max-width: 280px; }
+/* Wide images (Window): landscape or composite shots shown at full content width */
+.wide-figure { margin: 28px auto 0; max-width: 1000px; }
+.wide-figure img { border-radius: 22px; border: 1px solid var(--border); box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45); }
+.article .wide-figure { margin: 28px auto; }
+.wide-figure figcaption { text-align: center; font-size: 0.9rem; color: var(--muted); margin-top: 10px; }
 
 /* Feature rows */
 .feature { display: grid; gap: 28px; align-items: center; padding: 28px 0; }

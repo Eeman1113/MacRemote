@@ -1,6 +1,6 @@
 # MacRemote
 
-> MacRemote is a free, open-source (MIT) app that turns an iPhone or Android phone into a remote for a Mac: media controls with now playing, a MacBook-style trackpad, a keyboard, and system and app controls. It works over local Wi-Fi with end-to-end encryption and has no cloud, account, ads, subscription or analytics.
+> MacRemote is a free, open-source (MIT) app that turns an iPhone or Android phone into a remote for a Mac: media controls with now playing, a MacBook-style trackpad, a keyboard, system and app controls, and Window, a live, zoomable view of the Mac's screen. It works over local Wi-Fi with end-to-end encryption and has no cloud, account, ads, subscription or analytics.
 
 Tagline: "Remotely control your Mac from anywhere in your room."
 
@@ -10,19 +10,25 @@ Tagline: "Remotely control your Mac from anywhere in your room."
 - Mac requirements: macOS 15 Sequoia or newer, Intel or Apple Silicon (universal download, plus an Intel-only build).
 - Phone requirements: iOS 26.1 or newer, or Android 8 or newer. Phone and Mac must be on the same Wi-Fi network.
 - Current version: 0.3.4. Price: free. License: MIT. Author: Eeman Majumder.
-- Tabs: Media, Trackpad, Keyboard, Controls, Macs.
+- Tabs: Media, Trackpad, Keyboard, Controls, Window, plus Macs for pairing and settings (on iPhone, Macs is a sheet opened by tapping the Mac's name at the top of any screen, or Choose a Mac).
 - Media: now playing with artwork and seek for Spotify, Apple Music, and YouTube in Safari or Chrome. Play, pause and next work in any app via media keys.
 - Trackpad: tap to click, two-finger tap right-click, two-finger scroll with momentum, pinch zoom, two-finger swipe back/forward, three-finger tap Look Up, three or four fingers up for Mission Control, down for App Exposé, left/right to switch Spaces, spread four fingers for Show Desktop, touch and hold to drag.
-- Keyboard: live typing, modifier keys, arrow keys, shortcuts (copy, paste, undo, Spotlight, switch app).
+- Window (new in 0.5.0, iPhone and Android): live view of the Mac's screen. Pinch to zoom, pan, double-tap zoom, fit to screen, full screen, landscape. Display picker for Macs with more than one display. View mode (zoom and pan) and Control mode (tap clicks where you tap, touch and hold right-clicks, drag moves the pointer, two fingers pan and zoom). Built-in trackpad and keyboard panels. Coming to the Trackpad tab from Window shows the live screen above a smaller trackpad.
+- Window streaming: H.264 encoded with VideoToolbox on the Mac (hardware where available), hardware decoding on the phone (VideoToolbox on iPhone, MediaCodec on Android). Bitrate, frame rate (up to 30 fps) and resolution adapt to the network. Zooming in switches to the display's native pixels (up to 4096 px on the long edge) so small text is real detail. A still screen is re-sent sharper. Late frames are skipped, not queued. A LIVE badge shows quality; tapping it shows resolution, fps, bitrate and latency.
+- Window privacy: same pairing and end-to-end encryption as all other commands; video stays on the local network; nothing is recorded or saved. The Mac captures only while Window (or the Trackpad split view) is open, stops a few seconds after the phone leaves it, on disconnect, or when the Mac sleeps (resumes on wake). The Mac's menu-bar icon becomes an eye while someone is viewing, the menu shows who and has a Stop button, and macOS shows its own recording indicator. Requires the macOS Screen & System Audio Recording permission for MacRemote Host (separate from Accessibility), requested the first time Window is used.
+- Window limits: local network only, no audio, not AirPlay, not an internet remote desktop; latency depends on Wi-Fi; colour accuracy and HDR are not goals.
+- Keyboard: live typing, modifier keys, arrow keys, shortcuts (copy, paste, undo, Spotlight, switch app). The typed-text preview has a blinking cursor and a Clear button (clears only the phone's preview) and clears itself when it gets long.
 - Controls: volume, mute, brightness (best-effort), lock, sleep, display off, launch or switch to allowlisted apps.
 - Macs: discovery over Bonjour, pairing, multiple Macs, automatic reconnect.
+- Connection setting (iPhone and Mac): Automatic (default; local Wi-Fi network first, direct Wi-Fi/AWDL only if the Mac isn't found within about 4 seconds, back to Wi-Fi when possible), Wi-Fi Only, Direct Wi-Fi. Since 0.5.0, MacRemote no longer keeps the direct Wi-Fi link open all the time, which had made AirDrop unreliable. Android always uses the Wi-Fi network.
 - Security: X25519 pairing with a 6-digit code confirmed on both screens; ChaCha20-Poly1305 encrypted sessions; keys in Keychain or Android Keystore; host accepts only allowlisted keys and apps and never runs shell commands.
-- Distribution: not in the App Store or Google Play yet. Mac app is not notarized (first open via right-click, Open) and needs Accessibility permission. iPhone app is built in Xcode with a free Apple ID or sideloaded (Sideloadly or AltStore) and must be renewed every 7 days with a free Apple ID. Android APK does not expire.
-- Not supported: Windows or Linux computers, Bluetooth, control over the internet.
+- Distribution: not in the App Store or Google Play yet. Mac app is not notarized (first open via right-click, Open) and needs Accessibility permission. iPhone app is built in Xcode with a free Apple ID or sideloaded (Sideloadly or AltStore) and must be renewed every 7 days with a free Apple ID. Android APK does not expire. The 0.5.0 APK is signed with a new key: uninstall any earlier MacRemote APK once before installing it; later updates install normally.
+- Not supported: Windows or Linux computers, Bluetooth, control or screen viewing over the internet, audio streaming.
 
 ## Pages
 
 - [Home](https://eeman1113.github.io/MacRemote/): Features, downloads, gestures, security, comparison and FAQ.
+- [See your Mac's screen on your iPhone or Android](https://eeman1113.github.io/MacRemote/see-mac-screen-on-iphone/): Window guide: live screen view, zoom, displays, Control mode, privacy and limits.
 - [Control your Mac from your iPhone](https://eeman1113.github.io/MacRemote/control-mac-from-iphone/): Free step-by-step iPhone setup and pairing.
 - [Android phone as a Mac trackpad](https://eeman1113.github.io/MacRemote/android-phone-as-mac-trackpad/): Android APK setup, trackpad gestures and keyboard.
 - [Remote Mouse alternative](https://eeman1113.github.io/MacRemote/remote-mouse-alternative/): Honest comparison with Remote Mouse, Unified Remote and KDE Connect.

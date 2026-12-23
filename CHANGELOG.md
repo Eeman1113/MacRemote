@@ -10,6 +10,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Preview
 - `v0.4.0-tailscale` pre-release (2026-12-21) from the `tailscale` branch: control your Mac from anywhere over Tailscale. The Mac listens on fixed port 52555 and shows a **Connect from Anywhere** menu section; the phones gain **Macs › Add Mac by Address**. Still end-to-end encrypted and paired. Not yet merged into `main`.
 
+## [0.5.0] - 2026-12-24
+
+### Added
+- **Window**, a new tab on iPhone and Android: a live view of the Mac's screen.
+  - Pinch to zoom and pan, double-tap to zoom in or out, **Fit to Screen**, full screen, and landscape while viewing.
+  - **View** mode (fingers zoom and pan) and **Control** mode (tap clicks exactly where you tap, touch and hold right-clicks, drag moves the pointer, two fingers pan and zoom).
+  - Built-in **Trackpad** and **Keyboard** panels, so you can control the Mac without leaving Window.
+  - Display picker in the top bar when the Mac has more than one display.
+  - **Pause Viewing** and **Stream Details** in the viewer menu. The **LIVE** badge shows the stream quality; tap it for resolution, frame rate, bitrate and latency.
+- Adaptive streaming for Window: H.264 encoded with VideoToolbox on the Mac (hardware where available) and decoded in hardware on the phone (VideoToolbox on iPhone, MediaCodec on Android). Resolution, frame rate (up to 30 fps) and bitrate follow the network and recover gradually. Zooming in switches the stream to the display's native pixels so small text is really there. A still screen is re-sent sharper after a moment. On a slow network, frames are skipped rather than queued, so the picture stays current.
+- **Trackpad** tab split view: when you come from Window, the live screen appears above a smaller trackpad. The button next to the Mac's name turns it on or off.
+- Mac: while a phone is viewing, the menu-bar icon turns into an eye, and the menu shows **Screen visible on** with the phone's name and a **Stop** button. The phone then shows **Stopped on your Mac** with **Resume**.
+- Mac: Screen Recording status under **Settings… › General › Permissions**, and a menu card that links to the setting the first time a phone opens Window.
+- **Connection** setting on iPhone (**Macs › Connection**) and Mac (**Settings… › General**): **Automatic** (default; your Wi-Fi network first, direct Wi-Fi only if the Mac isn't found within about 4 seconds, and back to Wi-Fi when possible), **Wi-Fi Only**, or **Direct Wi-Fi**. The iPhone shows whether it's connected over your Wi-Fi network or direct Wi-Fi.
+- Keyboard tab (iPhone and Android): a **Clear** button for the typed-text preview (it clears only the phone's preview, nothing on the Mac), the preview clears itself when it gets long, and a blinking cursor shows where you're typing.
+
+### Changed
+- iPhone: **Macs** moved from a tab into a sheet. Tap the Mac's name at the top of any screen, or **Choose a Mac** when nothing is connected.
+- The direct Wi-Fi link (the one AirDrop, Sidecar and Universal Control share) is no longer used all the time. Earlier versions always kept it open, which could make AirDrop unreliable while MacRemote was running.
+- UI text no longer uses em dashes.
+
+### Fixed
+- Many reliability fixes in screen streaming found in a full review before release, including: capture that could keep running after the phone left, streams that froze after recovering from a lost frame, a lost zoom position after rotating, resizing or opening the keyboard, the first frame missing on a still screen, choosing the wrong display, a hidden viewer still driving the stream quality, and quality flapping when zoom was held near the detail threshold.
+
+### Security
+- Window video travels inside the same paired, end-to-end encrypted session as every other command (X25519 pairing with a 6-digit code, ChaCha20-Poly1305 session). It never leaves the local network, and nothing is recorded or saved on the Mac or the phone.
+- The Mac only captures while Window (or the Trackpad split view) is open on a paired phone. It stops a few seconds after you leave, when the phone disconnects, or when the Mac sleeps (and resumes on wake).
+- Window needs the macOS **Screen & System Audio Recording** permission for MacRemote Host. It's separate from Accessibility and is only requested when you first use Window.
+
+### Notes
+- **Android: uninstall once before installing 0.5.0.** The 0.5.0 APK is signed with a new signing key, so Android won't install it over an earlier MacRemote APK. Uninstall the old app, install 0.5.0 and pair again. Later updates install normally.
+- Window needs MacRemote Host 0.5.0 on the Mac. With an older host, the phone asks you to update it.
+
+## [0.3.4] - 2026-12-21
+
+### Changed
+- Media tab on iPhone and Android: YouTube videos show as a 16:9 card, titles can wrap to two lines, and artwork width is clamped so the layout no longer breaks.
+
 ## [0.3.3] - 2026-12-21
 
 ### Added
@@ -63,7 +101,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - First release: MacRemote Host menu-bar app for macOS 26 (ad-hoc signed) and the iPhone app, built from source with Xcode.
 - Media, Trackpad, Keyboard, Controls and Macs tabs; Bonjour discovery; paired, end-to-end encrypted local control.
 
-[Unreleased]: https://github.com/Eeman1113/MacRemote/compare/v0.3.3...HEAD
+[Unreleased]: https://github.com/Eeman1113/MacRemote/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/Eeman1113/MacRemote/compare/v0.3.4...v0.5.0
+[0.3.4]: https://github.com/Eeman1113/MacRemote/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/Eeman1113/MacRemote/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/Eeman1113/MacRemote/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/Eeman1113/MacRemote/compare/v0.3.0...v0.3.1

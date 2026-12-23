@@ -88,14 +88,14 @@
       "@type": "HowToStep",
       "position": 6,
       "name": "Pair with the 6-digit code",
-      "text": "Make sure the iPhone and the Mac are on the same Wi-Fi. In the Macs tab, tap your Mac under Nearby. A 6-digit code appears on the iPhone and a Pair window with the same code appears on the Mac. Check they match, tap Codes Match on the iPhone, then click Pair on the Mac.",
+      "text": "Make sure the iPhone and the Mac are on the same Wi-Fi. Tap Choose a Mac (or the Mac's name at the top of the screen) and tap your Mac under Nearby. A 6-digit code appears on the iPhone and a Pair window with the same code appears on the Mac. Check they match, tap Codes Match on the iPhone, then click Pair on the Mac.",
       "url": "https://eeman1113.github.io/MacRemote/control-mac-from-iphone/#step-6"
     },
     {
       "@type": "HowToStep",
       "position": 7,
       "name": "Control your Mac",
-      "text": "The app switches to the Media tab. Swipe between Media, Trackpad, Keyboard and Controls. Next time, just open the app: it reconnects by itself.",
+      "text": "The Macs screen closes and you're connected. Use the Media, Trackpad, Keyboard, Controls and Window tabs. Next time, just open the app: it reconnects by itself.",
       "url": "https://eeman1113.github.io/MacRemote/control-mac-from-iphone/#step-7"
     }
   ]
@@ -168,6 +168,7 @@
   <div class="wrap">
     <a class="brand" href="../"><img src="../assets/icon-256.png" alt="" width="30" height="30">MacRemote</a>
     <nav class="nav" aria-label="Main">
+      <a class="hide-sm" href="../#window">Window</a>
       <a class="hide-sm" href="../#features">Features</a>
       <a class="hide-sm" href="../#guides">Guides</a>
       <a class="hide-sm" href="https://github.com/Eeman1113/MacRemote">GitHub</a>
@@ -181,7 +182,7 @@
 <p class="lead">You can turn an iPhone into a remote, trackpad and keyboard for your Mac for free with MacRemote, an open-source app. Setup takes about 15 minutes the first time: install a small menu-bar app on the Mac, put the MacRemote app on the iPhone, and pair them with a 6-digit code.</p>
 <div class="tldr"><p><strong>You need:</strong> a Mac on macOS 15 Sequoia or newer (Intel or Apple Silicon), an iPhone on iOS 26.1 or newer, both on the same Wi-Fi network, and a free Apple ID. To build the iPhone app yourself you also need Xcode 26 or newer and a USB cable.</p></div>
 <h2>What you can do from the iPhone</h2>
-<p>Once paired, the iPhone becomes a full remote for the Mac. The <strong>Media</strong> tab shows what's playing, with artwork and a seek bar for Spotify, Apple Music and YouTube in Safari or Chrome, and play, pause and skip work in any app. The <strong>Trackpad</strong> tab behaves like a MacBook trackpad, including two-finger scroll, pinch to zoom and three-finger swipes for Mission Control. The <strong>Keyboard</strong> tab types live on the Mac and has modifier keys, arrows and shortcuts like copy, paste, undo and Spotlight. The <strong>Controls</strong> tab has volume, mute, brightness, lock, sleep, display off, and buttons to open apps you've allowed.</p>
+<p>Once paired, the iPhone becomes a full remote for the Mac. The <strong>Media</strong> tab shows what's playing, with artwork and a seek bar for Spotify, Apple Music and YouTube in Safari or Chrome, and play, pause and skip work in any app. The <strong>Trackpad</strong> tab behaves like a MacBook trackpad, including two-finger scroll, pinch to zoom and three-finger swipes for Mission Control. The <strong>Keyboard</strong> tab types live on the Mac and has modifier keys, arrows and shortcuts like copy, paste, undo and Spotlight. The <strong>Controls</strong> tab has volume, mute, brightness, lock, sleep, display off, and buttons to open apps you've allowed. The <strong>Window</strong> tab shows the Mac's screen live: pinch to zoom into small text, switch displays, and tap to click (<a href="../see-mac-screen-on-iphone/">Window guide</a>).</p>
 <figure class="shot"><img src="../assets/screenshots/trackpad.jpg" width="603" height="1311" loading="lazy" decoding="async" alt="MacRemote Trackpad tab on an iPhone, a large touch area for moving the Mac pointer"><figcaption>The Trackpad tab on iPhone</figcaption></figure>
 <h2>Step by step</h2>
 <p>Set up the Mac first, then the iPhone.</p>
@@ -191,14 +192,14 @@
 <li id="step-3"><h3>Allow Accessibility</h3><p>Click the menu-bar icon, choose Open Accessibility Settings, and turn on MacRemote Host in System Settings › Privacy &amp; Security › Accessibility. Without this, the trackpad, keyboard, media keys and lock do nothing.</p></li>
 <li id="step-4"><h3>Put MacRemote on your iPhone</h3><p>MacRemote isn&#x27;t in the App Store yet, so you install it with your own free Apple ID. Either build it in Xcode (clone the repository, open MacRemote.xcodeproj, pick your Personal Team under Signing &amp; Capabilities, turn on Developer Mode on the iPhone and press ⌘R), or sideload the unsigned MacRemote.ipa with Sideloadly or AltStore.</p><p><a href="https://github.com/Eeman1113/MacRemote#part-b-put-the-app-on-your-iphone">Full Xcode instructions in the README (Part B)</a> · <a href="https://github.com/Eeman1113/MacRemote/releases/latest/download/MacRemote.ipa">Download the unsigned .ipa</a></p></li>
 <li id="step-5"><h3>Allow local network access</h3><p>Open MacRemote on the iPhone. When it asks to find devices on your local network, tap Allow. This is how it discovers your Mac over Bonjour.</p></li>
-<li id="step-6"><h3>Pair with the 6-digit code</h3><p>Make sure the iPhone and the Mac are on the same Wi-Fi. In the Macs tab, tap your Mac under Nearby. A 6-digit code appears on the iPhone and a Pair window with the same code appears on the Mac. Check they match, tap Codes Match on the iPhone, then click Pair on the Mac.</p></li>
-<li id="step-7"><h3>Control your Mac</h3><p>The app switches to the Media tab. Swipe between Media, Trackpad, Keyboard and Controls. Next time, just open the app: it reconnects by itself.</p></li>
+<li id="step-6"><h3>Pair with the 6-digit code</h3><p>Make sure the iPhone and the Mac are on the same Wi-Fi. Tap Choose a Mac (or the Mac's name at the top of the screen) and tap your Mac under Nearby. A 6-digit code appears on the iPhone and a Pair window with the same code appears on the Mac. Check they match, tap Codes Match on the iPhone, then click Pair on the Mac.</p></li>
+<li id="step-7"><h3>Control your Mac</h3><p>The Macs screen closes and you're connected. Use the Media, Trackpad, Keyboard, Controls and Window tabs. Next time, just open the app: it reconnects by itself.</p></li>
 </ol>
 <h2>Optional: show YouTube details and open at login</h2>
 <p>To see the title, artwork and timeline of a YouTube video, turn on <strong>Allow JavaScript from Apple Events</strong> in Chrome (View › Developer) or Safari (Develop › Developer Settings, after turning on Show features for web developers). The <a href="../control-youtube-spotify-on-mac-from-phone/">YouTube and Spotify guide</a> walks through it. To start MacRemote Host with your Mac, open its menu-bar icon, choose Settings… › General, and turn on <strong>Open at Login</strong>.</p>
 <h2>If something doesn't work</h2>
 <ul>
-<li><strong>The Mac doesn't appear in the Macs tab.</strong> Check both devices are on the same Wi-Fi and the remote icon is in the Mac's menu bar. On the iPhone, check Settings › Privacy &amp; Security › Local Network › MacRemote is on. Some guest and office networks block device discovery; a home network or personal hotspot works.</li>
+<li><strong>The Mac doesn't appear in Macs.</strong> Check both devices are on the same Wi-Fi and the remote icon is in the Mac's menu bar. On the iPhone, check Settings › Privacy &amp; Security › Local Network › MacRemote is on. Some guest and office networks block device discovery; a home network or personal hotspot works.</li>
 <li><strong>Buttons respond but nothing happens on the Mac.</strong> Accessibility isn't really granted. In System Settings, select MacRemote Host in the Accessibility list, remove it with −, add it again with +, and turn it on. This often happens after installing a new version over an old one.</li>
 <li><strong>"Could not launch… untrusted developer".</strong> On the iPhone, go to Settings › General › VPN &amp; Device Management, tap your Apple ID and tap Trust.</li>
 <li><strong>"Pairing is turned off on this Mac".</strong> In the menu-bar app, turn on Allow New Phones to Pair.</li>
@@ -226,6 +227,7 @@
 <h2 id="related-h">More guides</h2>
 <ul>
 <li><a href="../">MacRemote home: features, downloads and FAQ</a></li>
+<li><a href="../see-mac-screen-on-iphone/">See your Mac&#x27;s screen on your iPhone or Android phone</a></li>
 <li><a href="../android-phone-as-mac-trackpad/">Use your Android phone as a trackpad and keyboard for your Mac</a></li>
 <li><a href="../remote-mouse-alternative/">Free, open-source Remote Mouse alternative for Mac</a></li>
 <li><a href="../control-youtube-spotify-on-mac-from-phone/">Control YouTube, Spotify and volume on your Mac from your phone</a></li>
@@ -242,6 +244,7 @@
     <div>
       <h2>Guides</h2>
       <ul>
+<li><a href="../see-mac-screen-on-iphone/">See your Mac&#x27;s screen on your iPhone or Android phone</a></li>
 <li><a href="../control-mac-from-iphone/">How to control your Mac from your iPhone (free)</a></li>
 <li><a href="../android-phone-as-mac-trackpad/">Use your Android phone as a trackpad and keyboard for your Mac</a></li>
 <li><a href="../remote-mouse-alternative/">Free, open-source Remote Mouse alternative for Mac</a></li>

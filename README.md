@@ -6,7 +6,7 @@
 
 ### Remotely control your Mac from anywhere in your room.
 
-Turn your **iPhone** or **Android** phone into a **trackpad with MacBook gestures**, a **keyboard** and a **media remote** for your Mac.<br />
+Turn your **iPhone** or **Android** phone into a **trackpad with MacBook gestures**, a **keyboard**, a **media remote** and a **live view of your Mac's screen** (new: **Window**).<br />
 **Free and open source.** No account, no ads, no subscription, no cloud. It stays on your Wi-Fi.
 
 <br />
@@ -27,7 +27,7 @@ Turn your **iPhone** or **Android** phone into a **trackpad with MacBook gesture
 [![Android 8+](https://img.shields.io/badge/Android-8%2B-1f1f1f?style=flat-square&logo=android)](#android)
 [![MIT License](https://img.shields.io/badge/license-MIT-1f1f1f?style=flat-square)](LICENSE)
 
-[Website](https://eeman1113.github.io/MacRemote/) · [Download](https://github.com/Eeman1113/MacRemote/releases/latest) · [Setup guide](#part-a-set-up-the-mac) · [Gestures](#trackpad-gestures) · [FAQ](#faq) · [Discussions](https://github.com/Eeman1113/MacRemote/discussions)
+[Website](https://eeman1113.github.io/MacRemote/) · [Download](https://github.com/Eeman1113/MacRemote/releases/latest) · [Setup guide](#part-a-set-up-the-mac) · [Window](#window-see-your-macs-screen-on-your-phone) · [Gestures](#trackpad-gestures) · [FAQ](#faq) · [Discussions](https://github.com/Eeman1113/MacRemote/discussions)
 
 <br />
 
@@ -37,28 +37,50 @@ Turn your **iPhone** or **Android** phone into a **trackpad with MacBook gesture
 
 <br />
 
-Lying in bed with a movie on your MacBook? Laptop plugged into the TV across the room? Giving a talk from your Mac? MacRemote puts your Mac's trackpad, keyboard and play button on the phone in your hand.
+Lying in bed with a movie on your MacBook? Laptop plugged into the TV across the room? Giving a talk from your Mac? MacRemote puts your Mac's trackpad, keyboard and play button on the phone in your hand, and with **Window** you can see the Mac's screen too.
 
 ## Features
 
+- 🖥 **Window (new in 0.5.0): your Mac's screen, live on your phone.** Pinch to zoom into small text, pan, switch between displays, and tap to click exactly where you tap. It streams over your local network only, end-to-end encrypted, and nothing is recorded. [How Window works](#window-see-your-macs-screen-on-your-phone)
 - 🖐 **Trackpad with real MacBook gestures:** tap to click, two-finger right-click and scroll with momentum, pinch to zoom, swipe between pages, three-finger Mission Control, App Exposé and switching Spaces, Look Up, and drag. [All gestures](#trackpad-gestures)
 - 🎵 **Media remote with now playing:** title, artwork and a seek bar for **Spotify**, **Apple Music** and **YouTube** in Safari or Chrome. Play/pause/next work with any app.
-- ⌨️ **Keyboard:** type straight into the Mac's focused app, with ⌘ ⌥ ⌃ ⇧, arrows and one-tap shortcuts (copy, paste, undo, Spotlight, switch app).
+- ⌨️ **Keyboard:** type straight into the Mac's focused app, with ⌘ ⌥ ⌃ ⇧, arrows and one-tap shortcuts (copy, paste, undo, Spotlight, switch app). A preview with a blinking cursor shows what you've typed; **Clear** empties it (only on the phone).
 - 🔊 **Controls:** volume, mute, brightness, lock, sleep, display off, and launch or switch apps.
 - 📱 **iPhone and Android:** both pair with the same free Mac menu-bar app. Use several phones or several Macs.
-- 🔒 **Private by design:** local Wi-Fi only (Bonjour), pairing with a 6-digit code, end-to-end encryption (X25519 + ChaCha20-Poly1305). No account, no server, no analytics.
+- 🔒 **Private by design:** local network only (Bonjour), pairing with a 6-digit code, end-to-end encryption (X25519 + ChaCha20-Poly1305). No account, no server, no analytics.
+- 📶 **Keeps AirDrop working:** the **Connection** setting (iPhone and Mac) uses your Wi-Fi network first and only falls back to a direct Wi-Fi link when it has to. [Details](#connection-setting-and-airdrop)
 - 🔁 **Reconnects by itself** whenever you open the app.
 - 💻 **Any Mac on macOS 15 Sequoia or newer**, Intel or Apple Silicon, with Liquid Glass on macOS 26.
 
 ## Quick start
-1. **Mac:** download [`MacRemoteHost.dmg`](https://github.com/Eeman1113/MacRemote/releases/latest/download/MacRemoteHost.dmg), drag it to Applications, right-click › **Open**, and allow **Accessibility** ([details](#part-a-set-up-the-mac)).
-2. **Phone:** on **Android**, install [`MacRemote.apk`](https://github.com/Eeman1113/MacRemote/releases/latest/download/MacRemote.apk) ([details](#android)). On **iPhone**, build it free with Xcode ([details](#part-b-put-the-app-on-your-iphone)) or sideload [`MacRemote.ipa`](https://github.com/Eeman1113/MacRemote/releases/latest/download/MacRemote.ipa).
-3. **Pair:** open the app, tap your Mac, and check the 6-digit code matches on both screens. That's it. From then on it connects automatically.
+1. **Mac:** download [`MacRemoteHost.dmg`](https://github.com/Eeman1113/MacRemote/releases/latest/download/MacRemoteHost.dmg), drag it to Applications, right-click › **Open**, and allow **Accessibility** ([details](#part-a-set-up-the-mac)). Window also needs **Screen Recording**, which the Mac asks for the first time you open Window.
+2. **Phone:** on **Android**, install [`MacRemote.apk`](https://github.com/Eeman1113/MacRemote/releases/latest/download/MacRemote.apk) ([details](#android)). **Upgrading from an earlier APK? Uninstall the old app once first**: 0.5.0 is signed with a new key. On **iPhone**, build it free with Xcode ([details](#part-b-put-the-app-on-your-iphone)) or sideload [`MacRemote.ipa`](https://github.com/Eeman1113/MacRemote/releases/latest/download/MacRemote.ipa).
+3. **Pair:** open the app, tap **Choose a Mac**, tap your Mac, and check the 6-digit code matches on both screens. That's it. From then on it connects automatically.
 
 ## Screenshots
 | Media | Trackpad | Keyboard | Controls | Macs |
 |:---:|:---:|:---:|:---:|:---:|
 | <img src="docs/assets/screenshots/media.jpg" width="160" alt="Media tab: now playing with artwork, seek bar, play/pause and volume" /> | <img src="docs/assets/screenshots/trackpad.jpg" width="160" alt="Trackpad tab with MacBook gesture hints and left/right click buttons" /> | <img src="docs/assets/screenshots/keyboard.jpg" width="160" alt="Keyboard tab with modifier keys, arrows and shortcuts" /> | <img src="docs/assets/screenshots/controls.jpg" width="160" alt="Controls tab: volume, brightness, lock, sleep and app launcher" /> | <img src="docs/assets/screenshots/macs.jpg" width="160" alt="Macs tab: paired Mac, nearby Macs and trackpad settings" /> |
+
+## Window: see your Mac's screen on your phone
+<img src="docs/assets/window/window-hero.jpg" width="900" alt="MacRemote Window tab on an iPhone showing the Mac's desktop live, with the LIVE quality badge, the display picker and the View and Control switch" />
+
+**Window** is a tab on iPhone and Android that shows the Mac's screen live, so you can check what's on it from the couch, read a page across the room, or click something without walking over.
+
+- **Zoom into small text:** pinch to zoom and pan, double-tap to zoom in or out, and tap **Fit to Screen** to see everything again. When you zoom in, the Mac switches the stream to the display's native pixels, so small text is really there instead of being blown up from a smaller picture.
+- **View or Control:** in **View** mode your fingers only zoom and pan. In **Control** mode a tap clicks exactly where you tap, touch and hold right-clicks, dragging moves the pointer, and two fingers still pan and zoom. Window also has its own **Trackpad** and **Keyboard** panels.
+- **Every display:** if the Mac has more than one display, pick which one to show from the display menu in the top bar.
+- **Full screen and landscape:** turn the phone sideways or go full screen for a bigger picture.
+- **Screen above the trackpad:** go from Window to the **Trackpad** tab and it shows the live screen above a smaller trackpad, so you can watch the pointer while you move it. The button next to the Mac's name at the top turns the screen on or off.
+- **Adapts to your Wi-Fi:** the Mac encodes H.264 with VideoToolbox (hardware where the Mac has it) and the phone decodes it in hardware. Resolution, frame rate (up to 30 fps) and bitrate follow the network and recover gradually. When the screen stops changing, the Mac sends a sharper copy of the still image. If the network falls behind, frames are skipped instead of queued, so what you see stays current. The **LIVE** badge shows the quality; tap it for resolution, frame rate, bitrate and latency.
+
+| Zoom into small text | Screen above the trackpad | Pick a display |
+|:---:|:---:|:---:|
+| <img src="docs/assets/window/window-zoom.jpg" width="260" alt="Window zoomed in on a Mac app, with small text sharp and readable on the iPhone" /> | <img src="docs/assets/window/window-split.jpg" width="260" alt="Trackpad tab in split view: the live Mac screen on top and a smaller trackpad below" /> | <img src="docs/assets/window/window-displays.jpg" width="260" alt="Window's display picker listing the Mac's built-in display and an external display with their resolutions" /> |
+
+**Privacy.** Window uses the same pairing and end-to-end encryption as everything else in MacRemote. The video goes straight from the Mac to your phone over your local network. There's no cloud, and nothing is recorded or saved on either device. The Mac only captures the screen while Window (or the Trackpad tab's screen view) is open on a paired phone, and it stops a few seconds after you leave it, when the phone disconnects, or when the Mac goes to sleep (it resumes when the Mac wakes). While someone is viewing, the menu-bar icon turns into an **eye**, the menu shows which phone is watching and has a **Stop** button, and macOS shows its own screen-recording indicator.
+
+**Permission.** Window needs the macOS **Screen & System Audio Recording** permission for MacRemote Host. It's separate from Accessibility, only Window uses it, and the Mac asks for it the first time you open Window. See [A5](#a5-optional-allow-screen-recording-for-window). Window also needs MacRemote Host 0.5.0 or newer on the Mac.
 
 ## How it compares
 Prices are at the time of writing and may change.
@@ -72,7 +94,7 @@ Prices are at the time of writing and may change.
 | Built for macOS | **Yes, a native menu-bar app** | Cross-platform | Windows first | Linux first |
 | Account or cloud | **None** | None | None | None |
 
-MacRemote's focus is the Mac: MacBook trackpad gestures (Mission Control, App Exposé, Spaces, pinch zoom), now playing with artwork for Spotify, Music and YouTube, and pairing with a 6-digit code over an end-to-end encrypted connection.
+MacRemote's focus is the Mac: MacBook trackpad gestures (Mission Control, App Exposé, Spaces, pinch zoom), now playing with artwork for Spotify, Music and YouTube, a live, zoomable view of the Mac's screen (Window), and pairing with a 6-digit code over an end-to-end encrypted connection. It works on your local network only; it isn't an internet remote desktop.
 
 ---
 
@@ -81,7 +103,7 @@ MacRemote's focus is the Mac: MacBook trackpad gestures (Mission Control, App Ex
 - An iPhone running **iOS 26.1 or newer**, plus a USB cable
 - **Xcode 26 or newer** on the Mac (free from the Mac App Store), needed to put the app on your iPhone
 - A free **Apple ID**
-- The iPhone and the Mac on the **same Wi-Fi network**
+- The iPhone and the Mac on the **same Wi-Fi network** (or nearby, using the direct Wi-Fi fallback; see [Connection setting](#connection-setting-and-airdrop))
 
 There are two apps: **MacRemote Host** runs on the Mac, and **MacRemote** runs on the iPhone. Set up the Mac first.
 
@@ -113,6 +135,14 @@ Play/pause/next work in any app without this. These steps add the **title, artwo
 - **Safari:** in the menu bar, go to **Safari › Settings › Advanced** and turn on **Show features for web developers**. Then go to **Develop › Developer Settings** and turn on **Allow JavaScript from Apple Events**.
 - The first time it runs, macOS asks *"MacRemote Host wants to control Google Chrome / Safari / Music / Spotify"*. Click **OK** each time.
   If you clicked **Don't Allow** by mistake, go to System Settings › Privacy & Security › Automation › MacRemote Host and turn the app back on.
+
+### A5. (Optional) Allow Screen Recording for Window
+Only needed for **Window**, the live view of the Mac's screen. Everything else works without it.
+1. The first time you open Window on the phone, the Mac's menu shows **"Screen Recording needed for Window"**. Click **Open Screen Recording Settings**. (You can also do it ahead of time: **Settings… › General › Permissions › Screen Recording › Allow…**.)
+2. In System Settings › Privacy & Security › **Screen & System Audio Recording**, turn on **MacRemote Host**. If macOS asks you to quit and reopen the app, do that.
+3. On the phone, tap **Try Again** in Window.
+
+While a phone is viewing the screen, the menu-bar icon turns into an **eye** and the menu shows **Screen visible on** and the phone's name, with a **Stop** button. macOS also shows its own screen-recording indicator. Newer versions of macOS may ask you from time to time to confirm that MacRemote Host can still record the screen; that's macOS, and you can allow it or turn it off in the same settings page.
 
 ---
 
@@ -154,12 +184,25 @@ Apple doesn't let anyone install an iPhone app outside the App Store without sig
 
 ## Part C: Pair the iPhone with the Mac (one time)
 1. Make sure MacRemote Host is running (the remote icon is in the menu bar) and both devices are on the same Wi-Fi.
-2. On the iPhone, open MacRemote and tap the **Macs** tab. Your Mac appears under **Nearby**.
+2. On the iPhone, open MacRemote and tap **Choose a Mac** (later, tap the Mac's name at the top of any screen). The **Macs** screen opens and your Mac appears under **Nearby**.
 3. Tap your Mac's name. A **6-digit code** appears on the iPhone, and a **Pair** window with the same code pops up on the Mac.
 4. Check the two codes match. Tap **Codes Match** on the iPhone, then click **Pair** on the Mac.
-5. Done. The app switches to the **Media** tab. From now on it reconnects by itself whenever you open it.
+5. Done. The Macs screen closes and you're connected. From now on it reconnects by itself whenever you open it.
 
 **Optional:** under **Macs › This iPhone › Name**, rename the phone. iOS only tells apps "iPhone". The Mac lists the phone under **Trusted Devices**, and you can remove it there at any time.
+
+To switch Macs, change settings or see the trackpad gesture list later, tap the Mac's name at the top of any screen. It opens the **Macs** screen as a sheet.
+
+### Connection setting and AirDrop
+iPhones and Macs can reach each other two ways: over your **Wi-Fi network**, or over a **direct Wi-Fi** link between the two devices (the same link AirDrop, Sidecar and Universal Control use). Earlier versions of MacRemote always kept the direct link open, which could make AirDrop unreliable while MacRemote was running. Since 0.5.0 you choose, on the iPhone under **Macs › Connection** and on the Mac under **Settings… › General › Connection**:
+
+| Setting | What it does |
+|---|---|
+| **Automatic** (default) | Uses your Wi-Fi network first. If the Mac isn't found there within about 4 seconds, it also tries direct Wi-Fi, and it moves back to your Wi-Fi network when it can. AirDrop keeps working at home. |
+| **Wi-Fi Only** | Never uses direct Wi-Fi. Both devices must be on the same Wi-Fi network. Best for AirDrop. |
+| **Direct Wi-Fi** | Always allows the direct link, even with no network around. Can make AirDrop unreliable. |
+
+The iPhone's Macs screen shows **Connected Over: Wi-Fi Network** or **Direct Wi-Fi**. The Android app always connects over your Wi-Fi network, so it has no Connection setting.
 
 ---
 
@@ -185,11 +228,17 @@ System gestures use the Mac's keyboard shortcuts. If one does nothing, check it'
 ## Troubleshooting
 | Problem | Fix |
 |---|---|
-| The Mac doesn't appear in the **Macs** tab | Check both devices are on the same Wi-Fi and the menu-bar icon is there. On the iPhone, check **Settings › Privacy & Security › Local Network › MacRemote** is on. Some guest or office networks block device discovery; try a home network or a personal hotspot. |
+| The Mac doesn't appear in **Macs** | Check both devices are on the same Wi-Fi and the menu-bar icon is there. On the iPhone, check **Settings › Privacy & Security › Local Network › MacRemote** is on. Some guest or office networks block device discovery; try a home network or a personal hotspot. On iPhone, the **Automatic** connection setting also tries direct Wi-Fi after about 4 seconds; make sure the Mac's Connection setting isn't **Wi-Fi Only** if you rely on that. |
 | Buttons work but nothing happens on the Mac | Accessibility isn't really granted. Redo step **A2**, including removing the app with **−** and adding it again. |
 | YouTube doesn't show on the Media tab | Do step **A4** for your browser. The YouTube video must be open in a tab; any window works. |
 | "Pairing is turned off on this Mac" | In the menu bar, turn on **Allow New Phones to Pair**. |
 | "This Mac doesn't trust this iPhone anymore" | The phone was removed on the Mac. Tap the Mac again on the iPhone to pair again. |
+| Window says **Allow Screen Recording on your Mac** | Do step **A5**, then tap **Try Again**. If it still fails after updating the Mac app, remove MacRemote Host from the Screen & System Audio Recording list with **−** and add it again. |
+| Window says **Update MacRemote Host** | Window needs MacRemote Host 0.5.0 or newer. Install the newest [`MacRemoteHost.dmg`](https://github.com/Eeman1113/MacRemote/releases/latest/download/MacRemoteHost.dmg). |
+| Window is blurry, slow or jumpy | The stream adapts to your Wi-Fi, so a busy or distant network means a softer, lower-frame-rate picture. Tap the **LIVE** badge to see the bitrate and latency. Move closer to the router, or use a 5 GHz network. Zooming in sharpens text, and a still screen sharpens by itself after a moment. |
+| Window says **Stopped on your Mac** | Someone clicked **Stop** in the Mac's menu. Tap **Resume** on the phone to start viewing again. |
+| AirDrop is unreliable while MacRemote is open | Update both apps to 0.5.0 and keep **Connection** on **Automatic** or **Wi-Fi Only** on the iPhone and the Mac. See [Connection setting](#connection-setting-and-airdrop). |
+| Android won't install the 0.5.0 APK ("App not installed" or a conflict) | 0.5.0 is signed with a new key. Uninstall the old MacRemote once, then install the new APK and pair again. Later updates install normally. |
 | The app won't open on the iPhone after a week | This is the free Apple ID limit. Plug the phone in and press **⌘R** in Xcode. |
 
 ## Building the Mac app from source
@@ -201,7 +250,9 @@ To run the package tests: `cd Packages/MacRemoteKit && swift test`.
 If you edit `project.yml`, regenerate the project with `brew install xcodegen && xcodegen generate`.
 
 ## Android
-The Android app does everything the iPhone app does, and it works with the same Mac app.
+The Android app has the same Media, Trackpad, Keyboard, Controls and Window features as the iPhone app, and it works with the same Mac app. (It always connects over your Wi-Fi network, so it has no Connection setting.)
+
+> **Upgrading to 0.5.0 from an older APK? Uninstall the old app once first.** The 0.5.0 APK is signed with a new signing key, and Android won't install an app over one signed with a different key. Uninstall MacRemote, install the new APK, and pair with your Mac again. Updates after 0.5.0 install over it normally.
 
 1. Set up the Mac first (**Part A**).
 2. On the phone, open [Releases](https://github.com/Eeman1113/MacRemote/releases) and download the newest `MacRemote-x.y.z.apk`.
@@ -230,7 +281,22 @@ Yes. Install the [Android APK](https://github.com/Eeman1113/MacRemote/releases/l
 Yes. It does the same job (phone as mouse, trackpad, keyboard and media remote) with no ads, no subscription and no paid tier, and it adds MacBook-style gestures such as Mission Control and switching Spaces.
 
 **Does it need the internet?**
-No. The phone and the Mac talk directly over your local Wi-Fi. Nothing goes through a server, and there's no account.
+No. The phone and the Mac talk directly over your local network. Nothing goes through a server, and there's no account. That includes Window: the screen video never leaves your local network. It also means MacRemote doesn't work from another building or over mobile data.
+
+**Can I see my Mac's screen on my iPhone or Android phone?**
+Yes, with the **Window** tab (MacRemote 0.5.0 or newer on the phone and the Mac). It shows the Mac's screen live, and you can pinch to zoom into small text, switch displays, and switch to **Control** to click where you tap. The Mac needs the Screen & System Audio Recording permission for MacRemote Host. See [Window](#window-see-your-macs-screen-on-your-phone).
+
+**Is my screen recorded or saved anywhere?**
+No. Window sends a live video stream from the Mac to your paired phone, end-to-end encrypted, over your local network. Nothing is written to disk on the Mac or the phone, and nothing goes to a server. The Mac only captures while Window (or the Trackpad tab's screen view) is open, stops a few seconds after you leave it, shows an eye in the menu bar while someone is viewing, and has a **Stop** button in its menu.
+
+**How do I switch between displays?**
+If your Mac has more than one display, Window shows a display menu in its top bar. Tap it and pick the display you want. The same list is in Window's **⋯** menu.
+
+**Does MacRemote break AirDrop?**
+Not anymore. Versions before 0.5.0 always kept a direct Wi-Fi link open, the same link AirDrop uses, which could make AirDrop unreliable. Since 0.5.0 the iPhone and the Mac use your Wi-Fi network first and only fall back to direct Wi-Fi when they can't find each other. You can also pick **Wi-Fi Only**. See [Connection setting](#connection-setting-and-airdrop).
+
+**Is this a remote desktop app?**
+Partly. Window lets you see the Mac's screen and click on it, but only on your local network, and it's built for a phone in your hand: zooming into text and quick clicks, not long sessions from somewhere else. There's no audio streaming.
 
 **Does it work on Intel Macs and macOS Sequoia?**
 Yes. The Mac app is a universal build for Intel and Apple Silicon and runs on macOS 15 Sequoia or newer. There's also an Intel-only DMG.
@@ -253,11 +319,13 @@ Bug reports, ideas and pull requests are welcome. Start with [CONTRIBUTING.md](C
 - **Pairing:** X25519 with a commit-then-reveal step and a 6-digit short authentication string that both users confirm. A man-in-the-middle attacker has a 1-in-10⁶ chance per attempt. Neither device trusts the other until both users confirm.
 - **Sessions:** mutual HMAC challenge-response on the 32-byte pairing key, then HKDF per-direction keys with ChaCha20-Poly1305 and implicit counters. Replayed, reordered or tampered frames close the session.
 - **Storage:** keys stay in the Keychain on each device (`ThisDeviceOnly`, not synced).
+- **Window:** screen video travels as binary frames inside the same authenticated, encrypted session as every other command. The host only captures while a paired phone has Window open, stops when it closes or disconnects, never writes frames to disk, and shows who is viewing in the menu bar with a **Stop** button.
 - **What the host accepts:** it validates every command, checks key codes against an allowlist, and launches only apps on an allowlist. It never runs shell commands from the phone. Command IDs are de-duplicated.
 
 ## Known limitations
 - Now-playing info and seeking work with **Music**, **Spotify**, and YouTube in **Safari** or **Chrome**. Browser playback metadata requires Automation access and JavaScript from Apple Events enabled. Play/pause/next use system media keys, so they work with any player.
 - Brightness uses the hardware brightness keys. It's best-effort and usually doesn't work on external displays.
+- **Window** works on your local network only, needs the Screen & System Audio Recording permission, and has no audio. Smoothness and latency depend on your Wi-Fi. Frame rate is up to 30 fps (lower when zoomed in or on a slow network), and on displays wider than 4096 pixels the zoomed-in detail is capped at 4096 pixels. It aims for readable text, not colour accuracy or HDR. macOS may ask you from time to time to re-confirm the screen recording permission.
 - **Not built yet:** Bluetooth LE fallback, and same-Apple-Account discovery through CloudKit. CloudKit needs a paid developer team. `AccountDeviceRegistry` is the seam for it.
 
 ## License
