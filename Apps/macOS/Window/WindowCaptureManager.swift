@@ -97,15 +97,25 @@ nonisolated final class WindowCaptureManager: NSObject, SCStreamOutput, SCStream
         configuration.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
         configuration.colorMatrix = CGDisplayStream.yCbCrMatrix_ITU_R_709_2
         configuration.showsCursor = true
-        // A shallow queue keeps latency low: we'd rather skip a frame than show an old one.
-        configuration.queueDepth = 3
+        // A shallow queue keeps latency low: we'd rather skip a frame than show an old one. The coordinator keeps
+        // the latest frame (to re-encode a static screen) and the encoder holds one while it works, so leave
+        // ScreenCaptureKit enough free surfaces that it never has to drop a new frame for want of one.
+        configuration.queueDepth = 5
         configuration.capturesAudio = false
         self.configuration = configuration
 
         if let stream {
-            try await stream.updateContentFilter(filter)
-            try await stream.updateConfiguration(configuration)
-            return
+            do {
+                try await stream.updateContentFilter(filter)
+                try await stream.updateConfiguration(configuration)
+                return
+            } catch {
+                // The running stream may have died (display unplugged, its stop not delivered yet): replace it
+                // with a fresh one rather than failing the switch.
+                Self.log.error("Retargeting capture failed, restarting it: \(error.localizedDescription, privacy: .public)")
+                self.stream = nil
+                try? await stream.stopCapture()
+            }
         }
         let stream = SCStream(filter: filter, configuration: configuration, delegate: self)
         try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)

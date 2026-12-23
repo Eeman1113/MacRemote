@@ -196,6 +196,19 @@ struct AdaptiveStreamTests {
         #expect(target.width % 2 == 0 && target.height % 2 == 0)
     }
 
+    @Test("Nonsense decoder limits from a phone still give a size the encoder accepts", arguments: [(0, 0), (-50, 10), (1, 1), (Int.max, Int.max)])
+    func hostileLimits(long: Int, short: Int) throws {
+        var controller = AdaptiveStreamController(
+            limits: .init(displayPixelWidth: 2880, displayPixelHeight: 1800, maxLongEdge: long, maxShortEdge: short), now: 0)
+        for zoom in [1.0, 4.0] {
+            controller.setViewport(zoom: zoom, viewerLongEdgePixels: 1179)
+            let target = controller.target()
+            #expect(target.width >= 16 && target.height >= 16 && target.width <= 4096 && target.height <= 4096)
+            #expect(target.width % 2 == 0 && target.height % 2 == 0)
+            #expect(target.bitrate >= AdaptiveStreamController.minBitrate && target.framesPerSecond > 0)
+        }
+    }
+
     @Test("Congestion cuts bitrate quickly; calm restores it gradually")
     func aimd() {
         var controller = AdaptiveStreamController(limits: Self.retina, now: 0)
@@ -389,6 +402,21 @@ struct WindowCodecTests {
         decoder.reset()
         #expect(collector.lock.withLock { collector.images.isEmpty })
         #expect(collector.lock.withLock { collector.keyframeRequests } == 1, "Asked once, not once per frame")
+    }
+
+    @Test("A keyframe with an empty parameter set is refused without crashing, and asks for a new keyframe")
+    func emptyParameterSet() {
+        #expect(WindowVideoDecoder.formatDescription(parameterSets: [Data()]) == nil)
+        #expect(WindowVideoDecoder.formatDescription(parameterSets: [Data([0x67, 0x42]), Data()]) == nil)
+        let collector = Collector()
+        let decoder = WindowVideoDecoder()
+        decoder.onImage = { collector.add($0) }
+        decoder.onNeedsKeyframe = { _ in collector.requestKeyframe() }
+        decoder.decode(WindowVideoFrame(streamID: 3, sequence: 0, captureTime: 0, width: 640, height: 360, isKeyframe: true,
+                                        parameterSets: [Data(), Data()], avcc: Data([0, 0, 0, 1, 0x65])))
+        decoder.reset()
+        #expect(collector.lock.withLock { collector.images.isEmpty })
+        #expect(collector.lock.withLock { collector.keyframeRequests } == 1)
     }
 
     @Test("Encoder rejects dimensions H.264 can't encode")

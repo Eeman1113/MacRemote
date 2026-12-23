@@ -38,6 +38,9 @@ final class WindowStreamCoordinator {
     private var forceKeyframe = true
     private var lastFrame: WindowCaptureManager.CapturedFrame?
     private var lastFrameAt: TimeInterval = 0
+    /// Presentation time of the last frame handed to the encoder. Re-encodes (keyframe requests, refinement)
+    /// reuse a captured frame, so each one is stamped just after this to keep timestamps strictly increasing.
+    private var lastPresentationTime = CMTime.invalid
     private var refinements = 0
     private var tickTask: Task<Void, Never>?
     private var reconfiguring = false
@@ -224,7 +227,26 @@ final class WindowStreamCoordinator {
     private func captureStopped(_ error: Error) {
         guard isActive else { return }
         let permissionLost = !ScreenCapturePermission.isGranted
+        let nsError = error as NSError
+        // macOS's own screen sharing indicator (menu bar / Control Center) lets the Mac user stop the capture.
+        let stoppedByUser = nsError.domain == SCStreamErrorDomain && nsError.code == SCStreamError.Code.userStopped.rawValue
+        let failedGeneration = generation
         serially { coordinator in
+            // A start or stop ran since (e.g. a display change already restarted capture): this failure is old news.
+            guard coordinator.generation == failedGeneration, coordinator.isActive else { return }
+            if stoppedByUser {
+                // Same as Stop in our menu: the phone shows "Stopped on your Mac" and doesn't restart by itself.
+                await coordinator.stop(reason: .stoppedOnMac)
+                return
+            }
+            if !permissionLost, let request = coordinator.request, let current = coordinator.display,
+               let displays = try? await WindowCaptureManager.displays(), !displays.isEmpty,
+               !displays.contains(where: { $0.id == current.id }) {
+                // The streamed display was unplugged: carry on with another one instead of failing.
+                coordinator.send(.windowEvent(.paused("\(current.name) was disconnected. Switching displays…")))
+                await coordinator.start(request: request, displayID: nil)
+                return
+            }
             await coordinator.stop(reason: .error, notify: false)
             if permissionLost {
                 coordinator.fail(WindowError(.permissionDenied, "Screen Recording permission was turned off on the Mac."))
@@ -269,6 +291,7 @@ final class WindowStreamCoordinator {
             DispatchQueue.main.async { if wasKeyframe, self?.streamID == id { self?.forceKeyframe = true } }
         }
         self.encoder = encoder
+        lastPresentationTime = .invalid
         controller?.resetInFlight()
         forceKeyframe = true
         Self.log.info("Stream \(self.streamID): \(target.width)x\(target.height)@\(target.framesPerSecond) \(target.bitrate / 1000) kb/s \(encoder.encoderID, privacy: .public)")
@@ -297,15 +320,22 @@ final class WindowStreamCoordinator {
     private func encode(_ frame: WindowCaptureManager.CapturedFrame, with encoder: WindowVideoEncoder) {
         let keyframe = forceKeyframe
         forceKeyframe = false
-        encoder.encode(frame.pixelBuffer, presentationTime: frame.presentationTime, captureTime: Self.nowMicros, forceKeyframe: keyframe)
+        // Two keyframe requests on a static screen used to re-encode the same frame with the same timestamp;
+        // the encoder needs strictly increasing times, so nudge any repeat 1 ms past the previous frame.
+        var time = frame.presentationTime
+        if lastPresentationTime.isValid, !time.isValid || CMTimeCompare(time, lastPresentationTime) <= 0 {
+            time = CMTimeAdd(lastPresentationTime, CMTime(value: 1, timescale: 1000))
+        }
+        lastPresentationTime = time
+        encoder.encode(frame.pixelBuffer, presentationTime: time, captureTime: Self.nowMicros, forceKeyframe: keyframe)
     }
 
     private func reencodeLastFrame() {
         guard state == .streaming, let encoder, let frame = lastFrame,
               CVPixelBufferGetWidth(frame.pixelBuffer) == encoder.width,
               CVPixelBufferGetHeight(frame.pixelBuffer) == encoder.height else { return }
-        let time = CMTimeAdd(frame.presentationTime, CMTime(value: Int64(refinements + 1), timescale: 1000))
-        encode(WindowCaptureManager.CapturedFrame(pixelBuffer: frame.pixelBuffer, presentationTime: time), with: encoder)
+        // `encode` stamps it just after the previous frame.
+        encode(frame, with: encoder)
     }
 
     private func encoded(_ frame: WindowVideoFrame) {
@@ -323,13 +353,17 @@ final class WindowStreamCoordinator {
 
     private func encoderFailed(_ status: OSStatus, streamID failedID: UInt32) {
         // Errors reported late by an encoder we've already replaced are not about the current one (#15).
-        guard state == .streaming, failedID == streamID, let applied else { return }
-        Self.log.error("Encoder error \(status); restarting encoder")
-        do {
-            try makeEncoder(for: applied)
-            announce(applied)
-        } catch {
-            serially { coordinator in
+        guard state == .streaming, failedID == streamID else { return }
+        // Restart through the lifecycle queue: rebuilding it here could land in the middle of a resize that is
+        // awaiting the capture, leaving an encoder of the old size that every new frame would skip.
+        serially { coordinator in
+            guard coordinator.state == .streaming, failedID == coordinator.streamID, let applied = coordinator.applied else { return }
+            Self.log.error("Encoder error \(status); restarting encoder")
+            do {
+                try coordinator.makeEncoder(for: applied)
+                coordinator.announce(applied)
+                coordinator.reencodeLastFrame()
+            } catch {
                 await coordinator.stop(reason: .error, notify: false)
                 coordinator.fail(WindowError(.encoderFailed, "The video encoder stopped working (\(status))."))
             }

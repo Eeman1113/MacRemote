@@ -133,7 +133,8 @@ public final class WindowVideoDecoder: @unchecked Sendable {
     }
 
     static func formatDescription(parameterSets sets: [Data]) -> CMVideoFormatDescription? {
-        guard !sets.isEmpty else { return nil }
+        // An empty set would hand CoreMedia a missing pointer (and isn't valid H.264 anyway).
+        guard !sets.isEmpty, sets.allSatisfy({ !$0.isEmpty }) else { return nil }
         // Keep the bytes alive while CoreMedia copies them.
         let buffers = sets.map { [UInt8]($0) }
         var format: CMVideoFormatDescription?
@@ -168,6 +169,7 @@ private extension Array where Element == [UInt8] {
     func withUnsafePointers<R>(_ body: ([UnsafePointer<UInt8>]) -> R) -> R {
         func recurse(_ index: Int, _ collected: [UnsafePointer<UInt8>]) -> R {
             guard index < count else { return body(collected) }
+            // Callers pass only non-empty arrays (see `formatDescription`), so the base address exists.
             return self[index].withUnsafeBufferPointer { recurse(index + 1, collected + [$0.baseAddress!]) }
         }
         return recurse(0, [])
