@@ -18,6 +18,7 @@ import Foundation
 
 @MainActor public protocol InputEngine: AnyObject {
     func movePointer(dx: Double, dy: Double) throws(RemoteError)
+    func movePointer(toDisplay display: UInt32, x: Double, y: Double) throws(RemoteError)
     func mouseButton(_ button: MouseButton, _ action: ButtonAction) throws(RemoteError)
     func scroll(dx: Double, dy: Double) throws(RemoteError)
     func key(code: UInt16, modifiers: KeyModifiers) throws(RemoteError)
@@ -83,6 +84,7 @@ public final class CommandRouter {
         case .setMuted(let muted): try audio.setMuted(muted)
         case .toggleMute: try audio.toggleMute()
         case .movePointer(let dx, let dy): try input.movePointer(dx: dx, dy: dy)
+        case .movePointerTo(let display, let x, let y): try input.movePointer(toDisplay: display, x: x, y: y)
         case .mouseButton(let button, let action): try input.mouseButton(button, action)
         case .scroll(let dx, let dy): try input.scroll(dx: dx, dy: dy)
         case .key(let code, let modifiers): try input.key(code: code, modifiers: modifiers)

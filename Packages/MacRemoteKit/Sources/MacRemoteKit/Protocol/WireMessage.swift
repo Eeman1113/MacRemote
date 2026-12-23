@@ -36,6 +36,10 @@ public enum WireMessage: Equatable, Sendable {
     case pong(UInt64)
     /// Sent before an orderly close; `reason` is shown to the user.
     case goodbye(reason: String)
+    /// Window control, phone → Mac. Only sent to hosts that list `HostFeature.window`.
+    case window(WindowClientMessage)
+    /// Window events, Mac → phone. Only sent after the phone started a stream.
+    case windowEvent(WindowHostEvent)
 }
 
 extension WireMessage: Codable {
@@ -52,6 +56,8 @@ extension WireMessage: Codable {
         case "ping": self = .ping(try c.decode(UInt64.self, forKey: .body))
         case "pong": self = .pong(try c.decode(UInt64.self, forKey: .body))
         case "goodbye": self = .goodbye(reason: try c.decode(String.self, forKey: .body))
+        case "window": self = .window(try c.decode(WindowClientMessage.self, forKey: .body))
+        case "windowEvent": self = .windowEvent(try c.decode(WindowHostEvent.self, forKey: .body))
         case let other:
             throw DecodingError.dataCorruptedError(forKey: .type, in: c, debugDescription: "Unknown message \(other)")
         }
@@ -68,6 +74,8 @@ extension WireMessage: Codable {
         case .ping(let v): try c.encode("ping", forKey: .type); try c.encode(v, forKey: .body)
         case .pong(let v): try c.encode("pong", forKey: .type); try c.encode(v, forKey: .body)
         case .goodbye(let v): try c.encode("goodbye", forKey: .type); try c.encode(v, forKey: .body)
+        case .window(let v): try c.encode("window", forKey: .type); try c.encode(v, forKey: .body)
+        case .windowEvent(let v): try c.encode("windowEvent", forKey: .type); try c.encode(v, forKey: .body)
         }
     }
 }

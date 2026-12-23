@@ -65,6 +65,8 @@ public enum RemoteCommand: Equatable, Sendable {
 
     // Pointer
     case movePointer(dx: Double, dy: Double)
+    /// Absolute position on a display, normalised to 0…1 (used by Window's tap-to-click). Requires `HostFeature.window`.
+    case movePointerTo(display: UInt32, x: Double, y: Double)
     case mouseButton(MouseButton, ButtonAction)
     case scroll(dx: Double, dy: Double)
 
@@ -94,6 +96,7 @@ public enum RemoteCommand: Equatable, Sendable {
         case .setMuted: "audio.setMuted"
         case .toggleMute: "audio.toggleMute"
         case .movePointer: "pointer.move"
+        case .movePointerTo: "pointer.moveTo"
         case .mouseButton: "pointer.button"
         case .scroll: "pointer.scroll"
         case .key: "keyboard.key"
@@ -118,7 +121,7 @@ public enum RemoteCommand: Equatable, Sendable {
 
 extension RemoteCommand: Codable {
     private enum Key: String, CodingKey {
-        case type, position, level, delta, muted, dx, dy, button, action, code, modifiers, text, bundleID, up
+        case type, position, level, delta, muted, dx, dy, button, action, code, modifiers, text, bundleID, up, display, x, y
     }
 
     public init(from decoder: Decoder) throws {
@@ -133,6 +136,9 @@ extension RemoteCommand: Codable {
         case "audio.stepVolume": self = .stepVolume(try c.decode(Double.self, forKey: .delta))
         case "audio.setMuted": self = .setMuted(try c.decode(Bool.self, forKey: .muted))
         case "audio.toggleMute": self = .toggleMute
+        case "pointer.moveTo":
+            self = .movePointerTo(display: try c.decode(UInt32.self, forKey: .display),
+                                  x: try c.decode(Double.self, forKey: .x), y: try c.decode(Double.self, forKey: .y))
         case "pointer.move": self = .movePointer(dx: try c.decode(Double.self, forKey: .dx), dy: try c.decode(Double.self, forKey: .dy))
         case "pointer.button":
             self = .mouseButton(try c.decode(MouseButton.self, forKey: .button), try c.decode(ButtonAction.self, forKey: .action))
@@ -162,6 +168,10 @@ extension RemoteCommand: Codable {
         case .setVolume(let level): try c.encode(level, forKey: .level)
         case .stepVolume(let delta): try c.encode(delta, forKey: .delta)
         case .setMuted(let muted): try c.encode(muted, forKey: .muted)
+        case .movePointerTo(let display, let x, let y):
+            try c.encode(display, forKey: .display)
+            try c.encode(x, forKey: .x)
+            try c.encode(y, forKey: .y)
         case .movePointer(let dx, let dy), .scroll(let dx, let dy):
             try c.encode(dx, forKey: .dx)
             try c.encode(dy, forKey: .dy)
@@ -201,6 +211,9 @@ extension RemoteCommand {
         case .stepVolume(let delta):
             try finite(delta)
             guard (-1...1).contains(delta) else { throw RemoteError(.invalidCommand, "Volume step must be between -1 and 1") }
+        case .movePointerTo(_, let x, let y):
+            try finite(x, y)
+            guard (0...1).contains(x), (0...1).contains(y) else { throw RemoteError(.invalidCommand, "Pointer position out of range") }
         case .movePointer(let dx, let dy), .scroll(let dx, let dy):
             try finite(dx, dy)
             guard abs(dx) <= Self.maxPointerDelta, abs(dy) <= Self.maxPointerDelta else {

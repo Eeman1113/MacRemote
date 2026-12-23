@@ -7,7 +7,7 @@ struct ProtocolTests {
     static let allCommands: [RemoteCommand] = [
         .playPause, .nextTrack, .previousTrack, .seek(position: 42.5),
         .setVolume(0.5), .stepVolume(-0.0625), .setMuted(true), .toggleMute,
-        .movePointer(dx: 3, dy: -4), .mouseButton(.right, .click), .mouseButton(.left, .down), .scroll(dx: 0, dy: 12),
+        .movePointer(dx: 3, dy: -4), .movePointerTo(display: 1, x: 0.25, y: 1), .mouseButton(.right, .click), .mouseButton(.left, .down), .scroll(dx: 0, dy: 12),
         .key(code: MacKeyCode.tab, modifiers: [.command, .shift]), .typeText("héllo 👋"),
         .launchApp(bundleID: "com.spotify.client"), .activateApp(bundleID: "com.apple.Music"),
         .lockScreen, .sleep, .displaySleep, .brightness(up: true),
@@ -103,7 +103,7 @@ struct ValidationTests {
 
     @Test("Out-of-range and malformed payloads are rejected", arguments: [
         RemoteCommand.setVolume(1.5), .setVolume(-0.1), .setVolume(.nan), .stepVolume(2),
-        .movePointer(dx: .infinity, dy: 0), .movePointer(dx: 10_000, dy: 0), .scroll(dx: 0, dy: -.infinity),
+        .movePointer(dx: .infinity, dy: 0), .movePointerTo(display: 1, x: 1.5, y: 0), .movePointerTo(display: 1, x: .nan, y: 0), .movePointer(dx: 10_000, dy: 0), .scroll(dx: 0, dy: -.infinity),
         .seek(position: -1), .seek(position: .nan),
         .key(code: 0x7F, modifiers: []), .key(code: 999, modifiers: [.command]),
         .typeText(""), .typeText(String(repeating: "a", count: 1001)), .typeText("a\u{7}b"),

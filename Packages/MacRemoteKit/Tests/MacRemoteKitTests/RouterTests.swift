@@ -21,6 +21,7 @@ final class RecordingEngines: MediaEngine, AudioEngine, InputEngine, Application
     func setMuted(_ muted: Bool) throws(RemoteError) { try record("muted \(muted)") }
     func toggleMute() throws(RemoteError) { try record("toggleMute") }
     func movePointer(dx: Double, dy: Double) throws(RemoteError) { try record("move \(dx) \(dy)") }
+    func movePointer(toDisplay display: UInt32, x: Double, y: Double) throws(RemoteError) { try record("moveTo \(display) \(x) \(y)") }
     func mouseButton(_ button: MouseButton, _ action: ButtonAction) throws(RemoteError) { try record("\(button) \(action)") }
     func scroll(dx: Double, dy: Double) throws(RemoteError) { try record("scroll \(dx) \(dy)") }
     func key(code: UInt16, modifiers: KeyModifiers) throws(RemoteError) { try record("key \(code) \(modifiers.rawValue)") }

@@ -58,9 +58,12 @@ public struct NowPlaying: Codable, Equatable, Sendable {
 public struct HostPermissions: Codable, Equatable, Sendable {
     /// Accessibility / "post events" access — required for media keys, pointer and keyboard.
     public var canPostEvents: Bool
+    /// Screen Recording access — required for Window. Optional for older hosts.
+    public var canCaptureScreen: Bool?
 
-    public init(canPostEvents: Bool) {
+    public init(canPostEvents: Bool, canCaptureScreen: Bool? = nil) {
         self.canPostEvents = canPostEvents
+        self.canCaptureScreen = canCaptureScreen
     }
 }
 
@@ -74,10 +77,14 @@ public struct HostState: Codable, Equatable, Sendable {
     public var permissions: HostPermissions
     /// Why a player the user may expect isn't showing (e.g. a browser setting). Optional for older hosts.
     public var playerHint: String?
+    /// Optional capabilities (see `HostFeature`). nil on older hosts.
+    public var features: [String]?
 
     public init(hostName: String, volume: Double? = nil, isMuted: Bool? = nil, nowPlaying: NowPlaying? = nil,
-                frontmostBundleID: String? = nil, permissions: HostPermissions, playerHint: String? = nil) {
+                frontmostBundleID: String? = nil, permissions: HostPermissions, playerHint: String? = nil,
+                features: [String]? = nil) {
         self.playerHint = playerHint
+        self.features = features
         self.hostName = hostName
         self.volume = volume
         self.isMuted = isMuted
@@ -85,6 +92,10 @@ public struct HostState: Codable, Equatable, Sendable {
         self.frontmostBundleID = frontmostBundleID
         self.permissions = permissions
     }
+}
+
+extension HostState {
+    public func supports(_ feature: String) -> Bool { features?.contains(feature) ?? false }
 }
 
 /// An app the iPhone may launch (allowlisted) or switch to (running).
