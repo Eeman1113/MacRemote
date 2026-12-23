@@ -32,14 +32,18 @@ public final class SecureConnection {
         self.connection = connection
     }
 
-    /// TCP parameters used by both sides. Peer-to-peer lets the devices talk over AWDL without shared Wi-Fi.
-    public nonisolated static func parameters() -> NWParameters {
+    /// TCP parameters used by both sides.
+    ///
+    /// - Parameter peerToPeer: also advertise, browse and connect over AWDL (direct Wi-Fi, no router). Off by
+    ///   default: AWDL is the link AirDrop, Sidecar and Universal Control use, and keeping it busy with
+    ///   discovery and video makes AirDrop fail. Over a shared Wi-Fi network it isn't needed.
+    public nonisolated static func parameters(peerToPeer: Bool = false) -> NWParameters {
         let tcp = NWProtocolTCP.Options()
         tcp.noDelay = true
         tcp.enableKeepalive = true
         tcp.keepaliveIdle = 10
         let parameters = NWParameters(tls: nil, tcp: tcp)
-        parameters.includePeerToPeer = true
+        parameters.includePeerToPeer = peerToPeer
         parameters.serviceClass = .responsiveData
         return parameters
     }

@@ -24,6 +24,12 @@ private struct GeneralSettings: View {
             Section {
                 Toggle("Open at Login", isOn: Binding(get: { host.launchAtLogin }, set: { host.launchAtLogin = $0 }))
                 Toggle("Allow New Phones to Pair", isOn: $host.allowPairing)
+                VStack(alignment: .leading, spacing: 2) {
+                    Toggle("Connect Without a Wi-Fi Network", isOn: $host.allowPeerToPeer)
+                    Text("Uses direct Wi-Fi when your phone and Mac aren’t on the same network. Leave off to keep AirDrop working.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
             Section("Permissions") {
                 LabeledContent("Accessibility") {

@@ -175,6 +175,13 @@ private struct SettingsSection: View {
             }
         }
         Section {
+            Toggle("Connect Without a Wi-Fi Network", isOn: $client.allowPeerToPeer)
+        } header: {
+            Text("Connection")
+        } footer: {
+            Text("Uses direct Wi-Fi when your iPhone and Mac aren’t on the same network. Leave off to keep AirDrop working; turn it on in MacRemote Host’s settings too.")
+        }
+        Section {
             Label("Control traffic never leaves your local network and is end-to-end encrypted.", systemImage: "lock.shield.fill")
                 .font(.footnote)
                 .foregroundStyle(.secondary)

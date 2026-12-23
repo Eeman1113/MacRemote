@@ -31,6 +31,16 @@ final class HostController {
         didSet { UserDefaults.standard.set(allowPairing, forKey: "allowPairing") }
     }
 
+    /// Also accept phones over direct Wi-Fi (AWDL) when there's no shared network. Off by default because
+    /// it keeps AirDrop's radio link busy.
+    var allowPeerToPeer: Bool {
+        didSet {
+            guard allowPeerToPeer != oldValue else { return }
+            UserDefaults.standard.set(allowPeerToPeer, forKey: "allowPeerToPeer")
+            startListener()
+        }
+    }
+
     var launchAtLogin: Bool {
         get { SMAppService.mainApp.status == .enabled }
         set {
@@ -73,6 +83,7 @@ final class HostController {
         }
         hostName = Host.current().localizedName ?? "Mac"
         allowPairing = defaults.object(forKey: "allowPairing") as? Bool ?? true
+        allowPeerToPeer = defaults.bool(forKey: "allowPeerToPeer")
         trustedDevices = trustStore.all()
 
         nowPlaying.onChange = { [weak self] in self?.broadcastState() }
@@ -96,7 +107,7 @@ final class HostController {
         listener?.cancel()
         listenerStatus = .starting
         do {
-            let listener = try NWListener(using: SecureConnection.parameters())
+            let listener = try NWListener(using: SecureConnection.parameters(peerToPeer: allowPeerToPeer))
             let txt = NWTXTRecord([ProtocolInfo.txtHostIDKey: hostID.uuidString, ProtocolInfo.txtVersionKey: "\(ProtocolInfo.version)"])
             listener.service = NWListener.Service(name: hostName, type: ProtocolInfo.bonjourServiceType, txtRecord: txt)
             listener.stateUpdateHandler = { [weak self] state in
@@ -228,7 +239,7 @@ final class HostController {
     /// Stops every Window stream (menu bar "Stop Sharing Screen").
     func stopAllScreenSharing() {
         for session in sessions {
-            session.window?.serially { await $0.stop(reason: .requested) }
+            session.window?.serially { await $0.stop(reason: .stoppedOnMac) }
         }
     }
 
@@ -254,7 +265,8 @@ final class HostController {
                                                                      object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 for session in self?.sessions ?? [] {
-                    session.send(.windowEvent(.stopped(.hostQuit)))
+                    // Only phones that used Window understand Window events (#10).
+                    if session.window != nil { session.send(.windowEvent(.stopped(.hostQuit))) }
                     session.send(.goodbye(reason: "MacRemote Host quit."))
                 }
             }

@@ -43,6 +43,18 @@ final class RemoteClient {
     /// Short-lived error banner from a failed command.
     private(set) var notice: String?
 
+    /// Also find and reach Macs over direct Wi-Fi (AWDL) without a shared network. Off by default: AWDL is
+    /// AirDrop's link, and browsing over it keeps AirDrop from working.
+    var allowPeerToPeer: Bool = UserDefaults.standard.bool(forKey: "allowPeerToPeer") {
+        didSet {
+            guard allowPeerToPeer != oldValue else { return }
+            UserDefaults.standard.set(allowPeerToPeer, forKey: "allowPeerToPeer")
+            browser?.cancel()
+            browser = nil
+            startBrowsing()
+        }
+    }
+
     var deviceName: String {
         didSet { UserDefaults.standard.set(deviceName, forKey: "deviceName") }
     }
@@ -151,7 +163,7 @@ final class RemoteClient {
     func startBrowsing() {
         guard browser == nil else { return }
         let browser = NWBrowser(for: .bonjourWithTXTRecord(type: ProtocolInfo.bonjourServiceType, domain: nil),
-                                using: SecureConnection.parameters())
+                                using: SecureConnection.parameters(peerToPeer: allowPeerToPeer))
         browser.browseResultsChangedHandler = { [weak self] results, _ in
             MainActor.assumeIsolated { self?.update(results) }
         }
@@ -233,7 +245,7 @@ final class RemoteClient {
         }
 
         handshake = ClientHandshake(deviceID: deviceID, deviceName: deviceName, mode: mode)
-        let connection = SecureConnection(connection: NWConnection(to: endpoint, using: SecureConnection.parameters()))
+        let connection = SecureConnection(connection: NWConnection(to: endpoint, using: SecureConnection.parameters(peerToPeer: allowPeerToPeer)))
         connection.onReady = { [weak self, weak connection] in
             guard let self, let connection, var handshake = self.handshake else { return }
             connection.sendHandshake(handshake.start())
