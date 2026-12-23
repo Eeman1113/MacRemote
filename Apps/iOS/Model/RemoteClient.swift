@@ -38,20 +38,32 @@ final class RemoteClient {
     private(set) var apps: [AppInfo] = []
     private(set) var artwork: (id: String, image: UIImage)?
     private(set) var trusted: [PairedPeer] = []
-    private(set) var discovered: [UUID: (name: String, endpoint: NWEndpoint)] = [:]
+    /// Macs found on the shared Wi-Fi network and over direct Wi-Fi (AWDL).
+    private var wifiFound: [UUID: (name: String, endpoint: NWEndpoint)] = [:]
+    private var directFound: [UUID: (name: String, endpoint: NWEndpoint)] = [:]
+    /// Every Mac nearby; a Mac reachable on Wi-Fi is always reached through Wi-Fi.
+    var discovered: [UUID: (name: String, endpoint: NWEndpoint)] {
+        directFound.merging(wifiFound) { _, wifi in wifi }
+    }
+    /// How the current connection travels (nil when not connected).
+    private(set) var connectedOverDirect: Bool?
     private(set) var browserError: String?
     /// Short-lived error banner from a failed command.
     private(set) var notice: String?
 
-    /// Also find and reach Macs over direct Wi-Fi (AWDL) without a shared network. Off by default: AWDL is
-    /// AirDrop's link, and browsing over it keeps AirDrop from working.
-    var allowPeerToPeer: Bool = UserDefaults.standard.bool(forKey: "allowPeerToPeer") {
+    /// How to find and reach Macs. Automatic (default): shared Wi-Fi first, direct Wi-Fi only as a fallback,
+    /// so AirDrop (which shares the direct link) keeps working on a normal network.
+    var connectionMode: ConnectionMode = ConnectionMode.stored() {
         didSet {
-            guard allowPeerToPeer != oldValue else { return }
-            UserDefaults.standard.set(allowPeerToPeer, forKey: "allowPeerToPeer")
-            browser?.cancel()
-            browser = nil
-            startBrowsing()
+            guard connectionMode != oldValue else { return }
+            UserDefaults.standard.set(connectionMode.rawValue, forKey: ConnectionMode.defaultsKey)
+            updateDirectDiscovery()
+            // Leave a direct connection the new mode doesn't allow.
+            if connectionMode == .wifiOnly, connectedOverDirect == true, let id = connectedHostID {
+                closeConnection()
+                phase = .idle
+                if wifiFound[id] != nil { connect(to: id) }
+            }
         }
     }
 
@@ -88,6 +100,12 @@ final class RemoteClient {
     private let deviceID: UUID
     private let trustStore = KeychainTrustStore(service: "com.eeman1113.macremote.trusted-macs")
     private var browser: NWBrowser?
+    private var directBrowser: NWBrowser?
+    private var fallbackTask: Task<Void, Never>?
+    private var migrateTask: Task<Void, Never>?
+    /// Automatic mode found nothing on Wi-Fi in time, so it's also looking over direct Wi-Fi.
+    private var isFallingBack = false
+    private var pendingOverDirect = false
     private var connection: SecureConnection?
     private var handshake: ClientHandshake?
     private var activeHostID: UUID?
@@ -150,6 +168,10 @@ final class RemoteClient {
     func sceneEnteredBackground() {
         isActive = false
         reconnectTask?.cancel()
+        // Free the direct Wi-Fi link (AirDrop's) while the app isn't in use.
+        fallbackTask?.cancel()
+        isFallingBack = false
+        stopDirectBrowsing()
         // Keep a pairing in progress; otherwise drop the socket and reconnect on return.
         if case .pairing = phase { return }
         if connection != nil {
@@ -161,17 +183,65 @@ final class RemoteClient {
     // MARK: Discovery
 
     func startBrowsing() {
-        guard browser == nil else { return }
-        let browser = NWBrowser(for: .bonjourWithTXTRecord(type: ProtocolInfo.bonjourServiceType, domain: nil),
-                                using: SecureConnection.parameters(peerToPeer: allowPeerToPeer))
-        browser.browseResultsChangedHandler = { [weak self] results, _ in
-            MainActor.assumeIsolated { self?.update(results) }
+        if browser == nil {
+            let browser = NWBrowser(for: .bonjourWithTXTRecord(type: ProtocolInfo.bonjourServiceType, domain: nil),
+                                    using: SecureConnection.parameters(peerToPeer: false))
+            browser.browseResultsChangedHandler = { [weak self] results, _ in
+                MainActor.assumeIsolated { self?.update(results, direct: false) }
+            }
+            browser.stateUpdateHandler = { [weak self] state in
+                MainActor.assumeIsolated { self?.browserChanged(state) }
+            }
+            browser.start(queue: .main)
+            self.browser = browser
         }
-        browser.stateUpdateHandler = { [weak self] state in
-            MainActor.assumeIsolated { self?.browserChanged(state) }
+        scheduleFallback()
+        updateDirectDiscovery()
+    }
+
+    /// Automatic mode: if no trusted Mac shows up on Wi-Fi soon, also look over direct Wi-Fi.
+    private func scheduleFallback() {
+        fallbackTask?.cancel()
+        guard connectionMode == .automatic, !isFallingBack else { return }
+        fallbackTask = Task { [weak self] in
+            try? await Task.sleep(for: ConnectionMode.fallbackDelay)
+            guard let self, !Task.isCancelled, self.isActive else { return }
+            let trustedOnWiFi = self.trusted.contains { self.wifiFound[$0.id] != nil }
+            if !trustedOnWiFi, !self.isConnectedOverWiFi {
+                Self.log.info("No trusted Mac on Wi-Fi; also searching over direct Wi-Fi")
+                self.isFallingBack = true
+                self.updateDirectDiscovery()
+            }
         }
-        browser.start(queue: .main)
-        self.browser = browser
+    }
+
+    private var isConnectedOverWiFi: Bool { isConnected && connectedOverDirect == false }
+
+    /// Starts or stops the direct Wi-Fi (AWDL) browser according to the mode and the fallback state.
+    private func updateDirectDiscovery() {
+        let wanted: Bool = switch connectionMode {
+        case .direct: isActive
+        case .wifiOnly: false
+        case .automatic: isActive && isFallingBack
+        }
+        if wanted, directBrowser == nil {
+            let browser = NWBrowser(for: .bonjourWithTXTRecord(type: ProtocolInfo.bonjourServiceType, domain: nil),
+                                    using: SecureConnection.parameters(peerToPeer: true))
+            browser.browseResultsChangedHandler = { [weak self] results, _ in
+                MainActor.assumeIsolated { self?.update(results, direct: true) }
+            }
+            browser.start(queue: .main)
+            directBrowser = browser
+        } else if !wanted {
+            stopDirectBrowsing()
+        }
+        if connectionMode != .automatic { isFallingBack = false }
+    }
+
+    private func stopDirectBrowsing() {
+        directBrowser?.cancel()
+        directBrowser = nil
+        directFound = [:]
     }
 
     private func browserChanged(_ state: NWBrowser.State) {
@@ -197,7 +267,7 @@ final class RemoteClient {
         }
     }
 
-    private func update(_ results: Set<NWBrowser.Result>) {
+    private func update(_ results: Set<NWBrowser.Result>, direct: Bool) {
         var found: [UUID: (name: String, endpoint: NWEndpoint)] = [:]
         for result in results {
             guard case .bonjour(let txt) = result.metadata,
@@ -205,8 +275,41 @@ final class RemoteClient {
                   case .service(let name, _, _, _) = result.endpoint else { continue }
             found[id] = (name, result.endpoint)
         }
-        discovered = found
+        if direct {
+            directFound = found
+        } else {
+            wifiFound = found
+            if connectionMode == .automatic { wifiDiscoveryChanged() }
+        }
         autoConnectIfPossible()
+    }
+
+    /// Automatic mode: once the Mac is reachable on Wi-Fi again, leave direct Wi-Fi.
+    private func wifiDiscoveryChanged() {
+        if trusted.contains(where: { wifiFound[$0.id] != nil }), !(connectedOverDirect ?? false) {
+            // Found on Wi-Fi and not using direct: stop the fallback search.
+            fallbackTask?.cancel()
+            isFallingBack = false
+            updateDirectDiscovery()
+        }
+        guard connectedOverDirect == true, let id = connectedHostID, wifiFound[id] != nil else {
+            migrateTask?.cancel()
+            return
+        }
+        // Wait a moment so a flickering network doesn't bounce the connection, then reconnect over Wi-Fi.
+        guard migrateTask == nil else { return }
+        migrateTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(3))
+            guard let self, !Task.isCancelled else { return }
+            self.migrateTask = nil
+            guard self.connectedOverDirect == true, self.connectedHostID == id, self.wifiFound[id] != nil else { return }
+            Self.log.info("Mac reachable on Wi-Fi again; moving off direct Wi-Fi")
+            self.closeConnection()
+            self.phase = .idle
+            self.isFallingBack = false
+            self.updateDirectDiscovery()
+            self.connect(to: id)
+        }
     }
 
     private func autoConnectIfPossible() {
@@ -245,7 +348,10 @@ final class RemoteClient {
         }
 
         handshake = ClientHandshake(deviceID: deviceID, deviceName: deviceName, mode: mode)
-        let connection = SecureConnection(connection: NWConnection(to: endpoint, using: SecureConnection.parameters(peerToPeer: allowPeerToPeer)))
+        // Wi-Fi whenever the Mac was found there; direct Wi-Fi only for a Mac found only that way.
+        let overDirect = wifiFound[hostID] == nil && (connectionMode == .direct || directFound[hostID] != nil)
+        pendingOverDirect = overDirect
+        let connection = SecureConnection(connection: NWConnection(to: endpoint, using: SecureConnection.parameters(peerToPeer: overDirect)))
         connection.onReady = { [weak self, weak connection] in
             guard let self, let connection, var handshake = self.handshake else { return }
             connection.sendHandshake(handshake.start())
@@ -350,6 +456,13 @@ final class RemoteClient {
         lastHostID = host.id
         lastHeard = Date()
         phase = .connected(hostID: host.id)
+        connectedOverDirect = pendingOverDirect
+        if connectedOverDirect == false {
+            // Connected over Wi-Fi: the direct fallback isn't needed.
+            fallbackTask?.cancel()
+            isFallingBack = false
+            updateDirectDiscovery()
+        }
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         startHeartbeat()
         windowSupportPending = true
@@ -504,6 +617,9 @@ final class RemoteClient {
         artwork = nil
         pendingCommands.removeAll()
         windowSupportPending = false
+        connectedOverDirect = nil
+        migrateTask?.cancel()
+        migrateTask = nil
         window.connectionLost()
     }
 }

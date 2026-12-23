@@ -175,11 +175,21 @@ private struct SettingsSection: View {
             }
         }
         Section {
-            Toggle("Connect Without a Wi-Fi Network", isOn: $client.allowPeerToPeer)
+            Picker("Connection", selection: $client.connectionMode) {
+                ForEach(ConnectionMode.allCases) { mode in
+                    Text(mode.title).tag(mode)
+                }
+            }
+            .pickerStyle(.menu)
+            if let direct = client.connectedOverDirect {
+                LabeledContent("Connected Over") {
+                    Label(direct ? "Direct Wi-Fi" : "Wi-Fi Network", systemImage: direct ? "dot.radiowaves.left.and.right" : "wifi")
+                }
+            }
         } header: {
             Text("Connection")
         } footer: {
-            Text("Uses direct Wi-Fi when your iPhone and Mac aren’t on the same network. Leave off to keep AirDrop working; turn it on in MacRemote Host’s settings too.")
+            Text(client.connectionMode.detail)
         }
         Section {
             Label("Control traffic never leaves your local network and is end-to-end encrypted.", systemImage: "lock.shield.fill")

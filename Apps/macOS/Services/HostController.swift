@@ -31,13 +31,13 @@ final class HostController {
         didSet { UserDefaults.standard.set(allowPairing, forKey: "allowPairing") }
     }
 
-    /// Also accept phones over direct Wi-Fi (AWDL) when there's no shared network. Off by default because
-    /// it keeps AirDrop's radio link busy.
-    var allowPeerToPeer: Bool {
+    /// How phones may reach this Mac. Automatic (default) also advertises on direct Wi-Fi so a phone that
+    /// can't find the Mac on the shared network can fall back; the phone decides when to use it.
+    var connectionMode: ConnectionMode {
         didSet {
-            guard allowPeerToPeer != oldValue else { return }
-            UserDefaults.standard.set(allowPeerToPeer, forKey: "allowPeerToPeer")
-            startListener()
+            guard connectionMode != oldValue else { return }
+            UserDefaults.standard.set(connectionMode.rawValue, forKey: ConnectionMode.defaultsKey)
+            if connectionMode.hostAllowsDirect != oldValue.hostAllowsDirect { startListener() }
         }
     }
 
@@ -83,7 +83,7 @@ final class HostController {
         }
         hostName = Host.current().localizedName ?? "Mac"
         allowPairing = defaults.object(forKey: "allowPairing") as? Bool ?? true
-        allowPeerToPeer = defaults.bool(forKey: "allowPeerToPeer")
+        connectionMode = ConnectionMode.stored(in: defaults)
         trustedDevices = trustStore.all()
 
         nowPlaying.onChange = { [weak self] in self?.broadcastState() }
@@ -107,7 +107,7 @@ final class HostController {
         listener?.cancel()
         listenerStatus = .starting
         do {
-            let listener = try NWListener(using: SecureConnection.parameters(peerToPeer: allowPeerToPeer))
+            let listener = try NWListener(using: SecureConnection.parameters(peerToPeer: connectionMode.hostAllowsDirect))
             let txt = NWTXTRecord([ProtocolInfo.txtHostIDKey: hostID.uuidString, ProtocolInfo.txtVersionKey: "\(ProtocolInfo.version)"])
             listener.service = NWListener.Service(name: hostName, type: ProtocolInfo.bonjourServiceType, txtRecord: txt)
             listener.stateUpdateHandler = { [weak self] state in
