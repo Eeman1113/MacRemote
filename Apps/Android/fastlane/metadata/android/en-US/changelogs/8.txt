@@ -1,0 +1,1 @@
+New: Window, a live view of your Mac's screen. Pinch to zoom into small text, switch displays, and tap to click in Control mode. Quality adapts to your Wi-Fi. Also: Macs is now a sheet, a Clear button and blinking cursor in Keyboard, and the Trackpad tab can show the live screen. This APK uses a new signing key: uninstall the old version once before installing.
