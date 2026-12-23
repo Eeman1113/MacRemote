@@ -181,6 +181,12 @@ final class WindowStreamModel {
         resetDecoding()
         phase = .starting
         history.removeAll()
+        #if DEBUG
+        // Screenshot hook (Debug only): launch with `-WindowDisplay <CGDirectDisplayID>` to stream that display.
+        if selectedDisplayID == nil, let id = UInt32(exactly: UserDefaults.standard.integer(forKey: "WindowDisplay")), id > 0 {
+            selectedDisplayID = id
+        }
+        #endif
         let limits = Self.decoderLimits()
         send?(.start(WindowStartRequest(displayID: selectedDisplayID, maxLongEdge: limits.long, maxShortEdge: limits.short)))
         if let lastViewport { send?(.viewport(lastViewport)) }
@@ -309,11 +315,23 @@ final class WindowStreamModel {
     // MARK: Presentation helpers
 
     /// "HD 30 fps"-style summary for the quality badge.
+    /// "Sharp 30 fps"-style summary for the quality badge, judged against what the phone is showing rather
+    /// than fixed tiers (re-evaluated with every stats update):
+    /// - Native: the stream carries the display's full resolution.
+    /// - Sharp: at least as many pixels as the phone's viewer is putting on screen right now.
+    /// - Reduced: the network has pushed it below what the viewer could show.
     var qualityLabel: String? {
         guard let info, phase == .streaming else { return nil }
-        let long = max(info.width, info.height)
-        let tier = long >= 2800 ? "Native" : long >= 1800 ? "HD" : long >= 1200 ? "SD+" : "Low"
-        return "\(tier) \(info.framesPerSecond) fps"
+        return "\(Self.qualityTier(streamLongEdge: max(info.width, info.height),
+                                   displayLongEdge: max(info.display.pixelWidth, info.display.pixelHeight),
+                                   viewport: lastViewport)) \(info.framesPerSecond) fps"
+    }
+
+    static func qualityTier(streamLongEdge: Int, displayLongEdge: Int, viewport: WindowViewport?) -> String {
+        if streamLongEdge >= displayLongEdge { return "Native" }
+        // Pixels the viewer needs across the display's long edge at the current zoom (never more than the display has).
+        let needed = Double(viewport?.viewerLongEdgePixels ?? 1200) * max(1, viewport?.zoom ?? 1)
+        return Double(streamLongEdge) >= min(needed, Double(displayLongEdge)) * 0.95 ? "Sharp" : "Reduced"
     }
 
     enum QualityLevel { case good, fair, poor }
