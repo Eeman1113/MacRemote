@@ -17,11 +17,15 @@ public final class SecureConnection {
     public var onReady: (() -> Void)?
     public var onHandshake: ((HandshakeMessage) -> Void)?
     public var onMessage: ((WireMessage) -> Void)?
+    /// Binary payloads (Window video fragments). They share the session's encryption and counters.
+    public var onBinary: ((Data) -> Void)?
     public var onClose: ((CloseReason) -> Void)?
 
     private var decoder = FrameDecoder()
     private var cipher: SessionCipher?
     private var isClosed = false
+    /// Bytes handed to the socket that the network stack hasn't taken yet — the sender's backpressure signal.
+    public private(set) var unsentBytes = 0
     private static let log = Logger(subsystem: "MacRemoteKit", category: "SecureConnection")
 
     public init(connection: NWConnection) {
@@ -75,6 +79,19 @@ public final class SecureConnection {
         }
     }
 
+    /// Sends a binary payload (e.g. a Window video fragment) through the encrypted channel.
+    /// The first byte must be a non-JSON marker such as `WindowVideoPacket.marker`.
+    public func sendBinary(_ payload: Data) {
+        guard var cipher, payload.first != UInt8(ascii: "{") else { return }
+        do {
+            let sealed = try cipher.seal(payload)
+            self.cipher = cipher
+            write(sealed)
+        } catch {
+            close(.failed("Encryption failed: \(error)"))
+        }
+    }
+
     public func close(_ reason: CloseReason = .local) {
         guard !isClosed else { return }
         isClosed = true
@@ -83,6 +100,7 @@ public final class SecureConnection {
         onClose?(reason)
         onClose = nil
         onMessage = nil
+        onBinary = nil
         onHandshake = nil
         onReady = nil
     }
@@ -91,9 +109,14 @@ public final class SecureConnection {
         guard !isClosed else { return }
         do {
             let frame = try FrameCodec.encode(payload)
+            let size = frame.count
+            unsentBytes += size
             connection.send(content: frame, completion: .contentProcessed { [weak self] error in
-                guard let error else { return }
-                MainActor.assumeIsolated { self?.close(.failed(error.localizedDescription)) }
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.unsentBytes -= size
+                    if let error { self.close(.failed(error.localizedDescription)) }
+                }
             })
         } catch {
             close(.failed("\(error)"))
@@ -139,7 +162,11 @@ public final class SecureConnection {
                 if var cipher {
                     let plaintext = try cipher.open(frame)
                     self.cipher = cipher
-                    onMessage?(try WireCoding.decode(WireMessage.self, from: plaintext))
+                    if WindowVideoPacket.isVideo(plaintext) {
+                        onBinary?(plaintext)
+                    } else {
+                        onMessage?(try WireCoding.decode(WireMessage.self, from: plaintext))
+                    }
                 } else {
                     onHandshake?(try WireCoding.decode(HandshakeMessage.self, from: frame))
                 }
