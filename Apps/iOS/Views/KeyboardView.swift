@@ -46,15 +46,22 @@ struct KeyboardView: View {
                     .font(.headline)
                     .contentTransition(.symbolEffect(.replace))
                 Spacer()
+                if !echo.isEmpty {
+                    // Clears only this preview; nothing is deleted on the Mac.
+                    Button("Clear", systemImage: "xmark.circle.fill") { echo = "" }
+                        .labelStyle(.iconOnly)
+                        .font(.title3)
+                        .foregroundStyle(.secondary)
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Clear typed text preview")
+                        .transition(.scale.combined(with: .opacity))
+                }
                 Button(isTyping ? "Done" : "Start Typing") { isTyping.toggle() }
                     .buttonStyle(.glassProminent)
             }
-            Text(echo.isEmpty ? "Keys go straight to the Mac’s focused app as you type." : echo)
-                .font(.system(.body, design: .monospaced))
-                .foregroundStyle(echo.isEmpty ? .secondary : .primary)
-                .lineLimit(3)
-                .frame(maxWidth: .infinity, minHeight: 60, alignment: .topLeading)
-                .contentTransition(.numericText())
+            .animation(.snappy, value: echo.isEmpty)
+            TypingPreview(text: echo, isTyping: isTyping,
+                          placeholder: "Keys go straight to the Mac’s focused app as you type.")
             KeyCaptureView(isActive: $isTyping, onText: handleText, onDelete: handleDelete)
                 .frame(width: 1, height: 1)
                 .opacity(0.01)
@@ -67,7 +74,22 @@ struct KeyboardView: View {
     }
 
     private func handleText(_ text: String) {
-        appendEcho(text == "\n" ? "⏎" : text)
+        echo = RemoteTyping.appending(text, to: echo)
+        RemoteTyping.send(text, modifiers: &modifiers, client: client)
+    }
+
+    private func handleDelete() {
+        if !echo.isEmpty { echo.removeLast() }
+        client.send(.key(code: MacKeyCode.delete, modifiers: modifiers))
+    }
+}
+
+/// Shared typing behaviour for the Keyboard tab and Window's keyboard.
+enum RemoteTyping {
+    /// The preview clears itself once it gets long, at a word boundary, so it never turns into a wall of text.
+    static let autoClearLength = 160
+
+    static func send(_ text: String, modifiers: inout KeyModifiers, client: RemoteClient) {
         // With a modifier latched, a single character becomes a shortcut (⌘C, ⌥←…).
         if !modifiers.isEmpty, text.count == 1, let character = text.first, let code = MacKeyCode.code(for: character) {
             client.send(.key(code: code, modifiers: modifiers))
@@ -81,13 +103,40 @@ struct KeyboardView: View {
         }
     }
 
-    private func handleDelete() {
-        if !echo.isEmpty { echo.removeLast() }
-        client.send(.key(code: MacKeyCode.delete, modifiers: modifiers))
+    /// The preview after typing `text`: newlines show as ⏎, and a long preview starts over at the next space
+    /// or newline (or outright if a paste makes it very long).
+    static func appending(_ text: String, to preview: String) -> String {
+        let shown = text == "\n" ? "⏎ " : text
+        let isBoundary = text == " " || text == "\n"
+        if (preview.count >= autoClearLength && isBoundary) || preview.count + shown.count > autoClearLength * 2 {
+            return isBoundary ? "" : String(shown.suffix(autoClearLength))
+        }
+        return preview + shown
     }
+}
 
-    private func appendEcho(_ text: String) {
-        echo = String((echo + text).suffix(120))
+/// The typed-text preview with a blinking cursor at the end while the keyboard is up.
+struct TypingPreview: View {
+    let text: String
+    let isTyping: Bool
+    let placeholder: String
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 0.55)) { context in
+            let cursorOn = isTyping && Int(context.date.timeIntervalSinceReferenceDate / 0.55).isMultiple(of: 2)
+            Group {
+                if text.isEmpty && !isTyping {
+                    Text(placeholder).foregroundStyle(.secondary)
+                } else {
+                    Text(text) + Text("▏").foregroundStyle(Color.accentColor.opacity(cursorOn ? 1 : 0))
+                }
+            }
+            .font(.system(.body, design: .monospaced))
+            .lineLimit(3)
+            .truncationMode(.head)
+            .frame(maxWidth: .infinity, minHeight: 60, alignment: .topLeading)
+            .accessibilityLabel(text.isEmpty ? placeholder : "Typed: \(text)")
+        }
     }
 }
 
