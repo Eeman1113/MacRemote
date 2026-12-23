@@ -23,6 +23,7 @@ object WireCoding {
     private fun JSONObject.optDoubleOrNull(key: String): Double? = if (has(key) && !isNull(key)) getDouble(key) else null
     private fun JSONObject.optBoolOrNull(key: String): Boolean? = if (has(key) && !isNull(key)) getBoolean(key) else null
     private fun JSONObject.optObjectOrNull(key: String): JSONObject? = if (has(key) && !isNull(key)) getJSONObject(key) else null
+    private fun JSONObject.optArrayOrNull(key: String): JSONArray? = if (has(key) && !isNull(key)) getJSONArray(key) else null
 
     private fun tagged(type: String, body: Any? = null): JSONObject = JSONObject().apply {
         put("type", type)
@@ -113,6 +114,7 @@ object WireCoding {
             is RemoteCommand.StepVolume -> put("delta", command.delta)
             is RemoteCommand.SetMuted -> put("muted", command.muted)
             is RemoteCommand.MovePointer -> { put("dx", command.dx); put("dy", command.dy) }
+            is RemoteCommand.MovePointerTo -> { put("display", command.display); put("x", command.x); put("y", command.y) }
             is RemoteCommand.Scroll -> { put("dx", command.dx); put("dy", command.dy) }
             is RemoteCommand.Button -> { put("button", command.button.wire); put("action", command.action.wire) }
             is RemoteCommand.Key -> {
@@ -142,7 +144,8 @@ object WireCoding {
                 put("id", uuidString(message.id))
                 message.error?.let { put("error", JSONObject().put("code", it.code).put("message", it.message)) }
             })
-            is WireMessage.State, is WireMessage.Apps, is WireMessage.ArtworkMessage ->
+            is WireMessage.Window -> tagged("window", encodeWindowClientMessage(message.message))
+            is WireMessage.State, is WireMessage.Apps, is WireMessage.ArtworkMessage, is WireMessage.WindowEvent ->
                 throw IllegalArgumentException("The phone never sends ${message::class.simpleName}")
         }
         return json.toString().toByteArray(Charsets.UTF_8)
@@ -171,7 +174,9 @@ object WireCoding {
             "ping" -> WireMessage.Ping(json.getLong("body"))
             "pong" -> WireMessage.Pong(json.getLong("body"))
             "goodbye" -> WireMessage.Goodbye(json.getString("body"))
+            "windowEvent" -> WireMessage.WindowEvent(decodeWindowHostEvent(json.getJSONObject("body")))
             "command" -> throw DecodingException("The Mac never sends commands")
+            "window" -> throw DecodingException("The Mac never sends window control messages")
             else -> throw DecodingException("Unknown message $type")
         }
     }
@@ -198,5 +203,158 @@ object WireCoding {
         frontmostBundleId = json.optStringOrNull("frontmostBundleID"),
         canPostEvents = json.optObjectOrNull("permissions")?.optBoolean("canPostEvents", true) ?: true,
         playerHint = json.optStringOrNull("playerHint"),
+        features = json.optArrayOrNull("features")?.let { array -> (0 until array.length()).map { array.getString(it) } },
+        canCaptureScreen = json.optObjectOrNull("permissions")?.optBoolOrNull("canCaptureScreen"),
     )
+
+    // MARK: Window
+
+    /** UInt32 values travel as plain JSON numbers; read them as Long so the full range survives. */
+    private fun JSONObject.getUInt32(key: String): Long {
+        val value = getLong(key)
+        if (value < 0 || value > 0xFFFF_FFFFL) throw DecodingException("$key out of range")
+        return value
+    }
+
+    private fun JSONObject.getUInt64(key: String): Long {
+        val value = getLong(key)
+        if (value < 0) throw DecodingException("$key out of range")
+        return value
+    }
+
+    private fun bodyUInt32(json: JSONObject): Long {
+        val value = json.getLong("body")
+        if (value < 0 || value > 0xFFFF_FFFFL) throw DecodingException("body out of range")
+        return value
+    }
+
+    fun encodeWindowDisplay(display: WindowDisplay): JSONObject = JSONObject().apply {
+        put("id", display.id)
+        put("name", display.name)
+        put("pointWidth", display.pointWidth)
+        put("pointHeight", display.pointHeight)
+        put("pixelWidth", display.pixelWidth)
+        put("pixelHeight", display.pixelHeight)
+        put("isMain", display.isMain)
+    }
+
+    fun decodeWindowDisplay(json: JSONObject): WindowDisplay = WindowDisplay(
+        id = json.getUInt32("id"),
+        name = json.getString("name"),
+        pointWidth = json.getInt("pointWidth"),
+        pointHeight = json.getInt("pointHeight"),
+        pixelWidth = json.getInt("pixelWidth"),
+        pixelHeight = json.getInt("pixelHeight"),
+        isMain = json.getBoolean("isMain"),
+    )
+
+    fun encodeWindowClientMessage(message: WindowClientMessage): JSONObject = when (message) {
+        is WindowClientMessage.Start -> tagged("start", JSONObject().apply {
+            put("protocolVersion", message.request.protocolVersion)
+            // nil optionals are absent keys, as Swift's synthesized Codable writes them.
+            message.request.displayId?.let { put("displayID", it) }
+            put("maxLongEdge", message.request.maxLongEdge)
+            put("maxShortEdge", message.request.maxShortEdge)
+        })
+        WindowClientMessage.Stop -> tagged("stop")
+        is WindowClientMessage.SelectDisplay -> tagged("selectDisplay", message.displayId)
+        is WindowClientMessage.Viewport -> tagged("viewport", JSONObject().apply {
+            put("zoom", message.viewport.zoom)
+            put("viewerLongEdgePixels", message.viewport.viewerLongEdgePixels)
+        })
+        is WindowClientMessage.RequestKeyframe -> tagged("requestKeyframe", message.streamId)
+        is WindowClientMessage.Ack -> tagged("ack", JSONObject().apply {
+            put("streamID", message.ack.streamId)
+            put("sequence", message.ack.sequence)
+            put("captureTime", message.ack.captureTime)
+            put("decodeMilliseconds", message.ack.decodeMilliseconds)
+        })
+    }
+
+    fun decodeWindowClientMessage(json: JSONObject): WindowClientMessage = when (val type = json.getString("type")) {
+        "start" -> json.getJSONObject("body").let {
+            WindowClientMessage.Start(WindowStartRequest(
+                protocolVersion = it.getInt("protocolVersion"),
+                displayId = if (it.has("displayID") && !it.isNull("displayID")) it.getUInt32("displayID") else null,
+                maxLongEdge = it.getInt("maxLongEdge"),
+                maxShortEdge = it.getInt("maxShortEdge"),
+            ))
+        }
+        "stop" -> WindowClientMessage.Stop
+        "selectDisplay" -> WindowClientMessage.SelectDisplay(bodyUInt32(json))
+        "viewport" -> json.getJSONObject("body").let {
+            WindowClientMessage.Viewport(WindowViewport(it.getDouble("zoom"), it.getInt("viewerLongEdgePixels")))
+        }
+        "requestKeyframe" -> WindowClientMessage.RequestKeyframe(bodyUInt32(json))
+        "ack" -> json.getJSONObject("body").let {
+            WindowClientMessage.Ack(WindowFrameAck(it.getUInt32("streamID"), it.getUInt32("sequence"),
+                it.getUInt64("captureTime"), it.getDouble("decodeMilliseconds")))
+        }
+        else -> throw DecodingException("Unknown window message $type")
+    }
+
+    fun encodeWindowHostEvent(event: WindowHostEvent): JSONObject = when (event) {
+        is WindowHostEvent.Displays -> tagged("displays", JSONArray(event.displays.map(::encodeWindowDisplay)))
+        is WindowHostEvent.Configured -> tagged("configured", JSONObject().apply {
+            put("streamID", event.info.streamId)
+            put("display", encodeWindowDisplay(event.info.display))
+            put("width", event.info.width)
+            put("height", event.info.height)
+            put("framesPerSecond", event.info.framesPerSecond)
+            put("bitrate", event.info.bitrate)
+            put("mode", event.info.mode)
+        })
+        is WindowHostEvent.Stats -> tagged("stats", JSONObject().apply {
+            put("captureFPS", event.stats.captureFps)
+            put("encodeFPS", event.stats.encodeFps)
+            put("bitrate", event.stats.bitrate)
+            put("estimatedBandwidth", event.stats.estimatedBandwidth)
+            put("latencyMilliseconds", event.stats.latencyMilliseconds)
+            put("skippedFrames", event.stats.skippedFrames)
+            put("width", event.stats.width)
+            put("height", event.stats.height)
+            put("framesPerSecond", event.stats.framesPerSecond)
+        })
+        is WindowHostEvent.Paused -> tagged("paused", event.reason)
+        is WindowHostEvent.Stopped -> tagged("stopped", event.reason.wire)
+        is WindowHostEvent.Error -> tagged("error", JSONObject().put("code", event.error.code.wire).put("message", event.error.message))
+    }
+
+    fun decodeWindowHostEvent(json: JSONObject): WindowHostEvent = when (val type = json.getString("type")) {
+        "displays" -> json.getJSONArray("body").let { array ->
+            WindowHostEvent.Displays((0 until array.length()).map { decodeWindowDisplay(array.getJSONObject(it)) })
+        }
+        "configured" -> json.getJSONObject("body").let {
+            WindowHostEvent.Configured(WindowStreamInfo(
+                streamId = it.getUInt32("streamID"),
+                display = decodeWindowDisplay(it.getJSONObject("display")),
+                width = it.getInt("width"),
+                height = it.getInt("height"),
+                framesPerSecond = it.getInt("framesPerSecond"),
+                bitrate = it.getInt("bitrate"),
+                mode = it.getString("mode"),
+            ))
+        }
+        "stats" -> json.getJSONObject("body").let {
+            WindowHostEvent.Stats(WindowStreamStats(
+                captureFps = it.getDouble("captureFPS"),
+                encodeFps = it.getDouble("encodeFPS"),
+                bitrate = it.getInt("bitrate"),
+                estimatedBandwidth = it.getInt("estimatedBandwidth"),
+                latencyMilliseconds = it.getDouble("latencyMilliseconds"),
+                skippedFrames = it.getInt("skippedFrames"),
+                width = it.getInt("width"),
+                height = it.getInt("height"),
+                framesPerSecond = it.getInt("framesPerSecond"),
+            ))
+        }
+        "paused" -> WindowHostEvent.Paused(json.getString("body"))
+        // A reason this build doesn't know yet is treated as a generic error stop rather than dropping the session.
+        "stopped" -> WindowHostEvent.Stopped(WindowStopReason.fromWire(json.getString("body")) ?: WindowStopReason.ERROR)
+        "error" -> json.getJSONObject("body").let {
+            WindowHostEvent.Error(WindowError(WindowErrorCode.fromWire(it.getString("code")) ?: WindowErrorCode.CAPTURE_FAILED,
+                it.getString("message")))
+        }
+        else -> throw DecodingException("Unknown window event $type")
+    }
 }

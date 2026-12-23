@@ -35,6 +35,11 @@ sealed class RemoteCommand(val type: String) {
     data object ToggleMute : RemoteCommand("audio.toggleMute")
 
     data class MovePointer(val dx: Double, val dy: Double) : RemoteCommand("pointer.move")
+    /**
+     * Absolute position on a display, normalised to 0...1 (Window's tap-to-click). [display] is the
+     * display's `CGDirectDisplayID`. Only send it to hosts that support `HostFeature.WINDOW`.
+     */
+    data class MovePointerTo(val display: Long, val x: Double, val y: Double) : RemoteCommand("pointer.moveTo")
     data class Button(val button: MouseButton, val action: ButtonAction) : RemoteCommand("pointer.button")
     data class Scroll(val dx: Double, val dy: Double) : RemoteCommand("pointer.scroll")
 
@@ -87,7 +92,13 @@ data class HostState(
     /** Accessibility granted on the Mac (media keys, pointer, keyboard). */
     val canPostEvents: Boolean,
     val playerHint: String?,
-)
+    /** Optional capabilities (see [HostFeature]). null on older hosts. */
+    val features: List<String>? = null,
+    /** Screen Recording granted on the Mac (needed for Window). null on older hosts. */
+    val canCaptureScreen: Boolean? = null,
+) {
+    fun supports(feature: String): Boolean = features?.contains(feature) ?: false
+}
 
 class AppInfo(
     val bundleId: String,
@@ -118,6 +129,10 @@ sealed class WireMessage {
     data class Ping(val value: Long) : WireMessage()
     data class Pong(val value: Long) : WireMessage()
     data class Goodbye(val reason: String) : WireMessage()
+    /** Window control, phone to Mac. Only sent to hosts that list `HostFeature.WINDOW`. */
+    data class Window(val message: WindowClientMessage) : WireMessage()
+    /** Window events, Mac to phone. */
+    data class WindowEvent(val event: WindowHostEvent) : WireMessage()
 }
 
 /** Plaintext messages before the encrypted channel exists. */

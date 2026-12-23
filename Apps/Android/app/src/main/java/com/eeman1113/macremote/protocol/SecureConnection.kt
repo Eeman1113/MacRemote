@@ -14,8 +14,11 @@ import java.util.concurrent.atomic.AtomicBoolean
  * A framed TCP connection (4-byte big-endian length prefix) that starts in plaintext handshake mode
  * and is upgraded to the encrypted channel.
  *
- * Every callback runs on [callbackExecutor], in order. Frames are decoded there too, so an `upgrade`
- * made while handling `authenticated` applies to the very next frame.
+ * Every callback except [onBinary] runs on [callbackExecutor], in order. Handshake frames are handled
+ * there and the reader waits for each one, so an `upgrade` made while handling `authenticated` applies
+ * to the very next frame. Once encrypted, frames are decrypted on the reader thread (video is large and
+ * must not cost the UI thread), JSON messages are posted to [callbackExecutor] in order, and binary
+ * Window video fragments go straight to [onBinary] on the reader thread.
  */
 class SecureConnection(
     private val address: InetSocketAddress,
@@ -30,6 +33,11 @@ class SecureConnection(
     var onReady: (() -> Unit)? = null
     var onHandshake: ((HandshakeMessage) -> Unit)? = null
     var onMessage: ((WireMessage) -> Unit)? = null
+    /**
+     * Binary payloads (Window video fragments), invoked on the reader thread in arrival order. They share
+     * the session's encryption and counters. The phone never sends binary.
+     */
+    @Volatile var onBinary: ((ByteArray) -> Unit)? = null
     var onClose: ((CloseReason) -> Unit)? = null
 
     private val socket = Socket()
@@ -123,7 +131,7 @@ class SecureConnection(
                 if (length < 0 || length > ProtocolInfo.MAX_FRAME_SIZE) throw IOException("Frame too large")
                 val frame = ByteArray(length)
                 input.readFully(frame)
-                deliver { process(frame) }
+                if (!handleFrame(frame)) return
             }
         } catch (e: EOFException) {
             closeFromPeer(CloseReason.RemoteClosed)
@@ -132,18 +140,72 @@ class SecureConnection(
         }
     }
 
-    private fun process(frame: ByteArray) {
+    /** On the reader thread. Returns false when reading should stop. */
+    private fun handleFrame(frame: ByteArray): Boolean {
+        if (closed.get()) return false
+        val cipher = cipher
+        if (cipher == null) {
+            // Handshake: process on the callback executor and wait, so an upgrade made there applies to the next frame.
+            return deliverAndWait { processPlaintext(frame) }
+        }
+        val plaintext = try {
+            cipher.open(frame)
+        } catch (e: Exception) {
+            fail("Invalid data from the Mac")
+            return false
+        }
+        if (WindowVideoPacket.isVideo(plaintext)) {
+            try {
+                onBinary?.invoke(plaintext)
+            } catch (e: Exception) {
+                // A consumer bug must not tear down the whole session; the video layer recovers with a keyframe.
+            }
+            return true
+        }
+        val message = try {
+            WireCoding.decodeMessage(plaintext)
+        } catch (e: Exception) {
+            fail("Invalid data from the Mac")
+            return false
+        }
+        deliver { if (!closed.get()) onMessage?.invoke(message) }
+        return true
+    }
+
+    /** On the callback executor, for frames read before the channel was encrypted. */
+    private fun processPlaintext(frame: ByteArray) {
         if (closed.get()) return
         try {
             val cipher = cipher
             if (cipher != null) {
-                onMessage?.invoke(WireCoding.decodeMessage(cipher.open(frame)))
+                val plaintext = cipher.open(frame)
+                if (WindowVideoPacket.isVideo(plaintext)) onBinary?.invoke(plaintext)
+                else onMessage?.invoke(WireCoding.decodeMessage(plaintext))
             } else {
                 onHandshake?.invoke(WireCoding.decodeHandshake(frame))
             }
         } catch (e: Exception) {
             close(CloseReason.Failed("Invalid data from the Mac"))
         }
+    }
+
+    private fun deliverAndWait(block: () -> Unit): Boolean {
+        val done = java.util.concurrent.CountDownLatch(1)
+        try {
+            callbackExecutor.execute {
+                try { block() } finally { done.countDown() }
+            }
+        } catch (e: Exception) {
+            return false
+        }
+        try {
+            while (!done.await(250, TimeUnit.MILLISECONDS)) {
+                if (closed.get()) return false
+            }
+        } catch (e: InterruptedException) {
+            return false
+        }
+        return !closed.get()
     }
 
     private fun closeFromPeer(reason: CloseReason) {
@@ -168,6 +230,7 @@ class SecureConnection(
         val handler = onClose
         onClose = null
         onMessage = null
+        onBinary = null
         onHandshake = null
         onReady = null
         if (closeDelivered) return
