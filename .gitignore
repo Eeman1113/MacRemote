@@ -4,6 +4,7 @@
 *.dSYM
 *.dSYM.zip
 *.ipa
+*.noindex/
 *.xcuserstate
 build/
 DerivedData/
