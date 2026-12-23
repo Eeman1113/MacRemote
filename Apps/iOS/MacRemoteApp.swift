@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct MacRemoteApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var client = RemoteClient()
     @Environment(\.scenePhase) private var scenePhase
 

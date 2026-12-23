@@ -4,6 +4,7 @@ import SwiftUI
 /// Device picker and settings.
 struct DevicesView: View {
     @Environment(RemoteClient.self) private var client
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
@@ -68,6 +69,11 @@ struct DevicesView: View {
                 SettingsSection()
             }
             .navigationTitle("Macs")
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done", systemImage: "checkmark") { dismiss() }
+                }
+            }
             .scrollContentBackground(.hidden)
             .remoteBackground()
         }

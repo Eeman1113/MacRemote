@@ -12,5 +12,5 @@ enum RemoteSettings {
 }
 
 enum Tabs: Hashable {
-    case media, trackpad, keyboard, controls, macs
+    case media, trackpad, keyboard, controls, window
 }

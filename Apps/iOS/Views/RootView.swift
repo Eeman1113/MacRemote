@@ -9,12 +9,13 @@ struct RootView: View {
         case "trackpad": return .trackpad
         case "keyboard": return .keyboard
         case "controls": return .controls
-        case "macs": return .macs
+        case "window": return .window
         default: break
         }
         #endif
         return .media
     }()
+    @State private var showsMacs = false
 
     var body: some View {
         TabView(selection: $selection) {
@@ -30,8 +31,8 @@ struct RootView: View {
             Tab("Controls", systemImage: "slider.horizontal.3", value: .controls) {
                 ControlsView(selection: $selection)
             }
-            Tab("Macs", systemImage: "macbook", value: .macs) {
-                DevicesView()
+            Tab("Window", systemImage: "macwindow", value: .window) {
+                WindowView(selection: $selection)
             }
         }
         .tabViewBottomAccessory(isEnabled: showsMiniPlayer) {
@@ -48,9 +49,14 @@ struct RootView: View {
                 PairingSheet(hostName: pairing.hostName, code: pairing.code, confirmed: pairing.confirmed)
             }
         }
+        .environment(\.openMacs, OpenMacsAction { showsMacs = true })
+        .sheet(isPresented: $showsMacs) {
+            DevicesView()
+                .presentationDragIndicator(.visible)
+        }
         .onChange(of: client.connectedHostID) { _, id in
-            // Jump to the player once a Mac connects from the picker.
-            if id != nil, selection == .macs { selection = .media }
+            // Close the picker once a Mac connects from it.
+            if id != nil { showsMacs = false }
         }
     }
 

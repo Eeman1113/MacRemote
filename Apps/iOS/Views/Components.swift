@@ -31,8 +31,19 @@ struct GlassCircleButton: View {
 }
 
 /// Shown in place of a control surface when no Mac is connected.
+/// Opens the Mac picker sheet (the "Macs" screen).
+struct OpenMacsAction {
+    let action: () -> Void
+    func callAsFunction() { action() }
+}
+
+extension EnvironmentValues {
+    @Entry var openMacs = OpenMacsAction {}
+}
+
 struct NotConnectedView: View {
     @Environment(RemoteClient.self) private var client
+    @Environment(\.openMacs) private var openMacs
     @Binding var selection: Tabs
 
     var body: some View {
@@ -42,7 +53,7 @@ struct NotConnectedView: View {
         } description: {
             Text(message)
         } actions: {
-            Button("Choose a Mac") { selection = .macs }
+            Button("Choose a Mac") { openMacs() }
                 .buttonStyle(.glassProminent)
                 .controlSize(.large)
         }
@@ -106,22 +117,33 @@ struct PermissionHint: View {
 }
 
 /// Small capsule showing the connected Mac.
+/// The connected Mac's name. Tap it to switch Macs or change settings.
 struct ConnectionPill: View {
     @Environment(RemoteClient.self) private var client
+    @Environment(\.openMacs) private var openMacs
 
     var body: some View {
-        HStack(spacing: 6) {
-            Circle()
-                .fill(client.isConnected ? .green : .orange)
-                .frame(width: 7, height: 7)
-            Text(client.connectedHostName ?? "Not Connected")
-                .font(.subheadline.weight(.semibold))
-                .lineLimit(1)
+        Button {
+            openMacs()
+        } label: {
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(client.isConnected ? .green : .orange)
+                    .frame(width: 7, height: 7)
+                Text(client.connectedHostName ?? "Not Connected")
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                Image(systemName: "chevron.down")
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .glassEffect(.regular.interactive(), in: .capsule)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 7)
-        .glassEffect(.regular, in: .capsule)
-        .accessibilityElement(children: .combine)
+        .buttonStyle(.plain)
+        .accessibilityLabel(client.connectedHostName.map { "Connected to \($0)" } ?? "Not connected")
+        .accessibilityHint("Shows your Macs and settings")
     }
 }
 
