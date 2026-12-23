@@ -91,7 +91,7 @@ section + section { border-top: 1px solid rgba(255, 255, 255, 0.05); }
 .hero .lead { margin: 0 auto 28px; }
 .hero .btn-row { justify-content: center; }
 .hero-note { margin-top: 16px; font-size: 0.9rem; color: var(--muted); }
-.hero-img { margin: 44px auto 0; max-width: 1100px; }
+.hero-img { margin: 44px auto 0; width: 100%; max-width: min(1100px, 100%); height: auto; }
 .badges { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0 0 22px; padding: 0; list-style: none; }
 .badges li { font-size: 0.82rem; color: var(--muted); border: 1px solid var(--border); background: var(--surface); padding: 4px 12px; border-radius: 999px; }
 
@@ -181,3 +181,29 @@ caption { caption-side: bottom; text-align: left; padding: 10px 16px; color: var
 .site-footer li { margin-bottom: 6px; }
 .site-footer a { color: var(--muted); }
 .site-footer a:hover { color: var(--text); }
+
+/* "New" tag (feature list, feature log) */
+.tag-new { display: inline-block; vertical-align: 0.12em; margin-right: 6px; padding: 2px 9px; border-radius: 999px; background: var(--btn); color: #fff; font-size: 0.7rem; font-weight: 750; letter-spacing: 0.06em; text-transform: uppercase; line-height: 1.5; }
+h3 .tag-new { margin: 0 0 0 6px; }
+
+/* Feature list cards */
+@media (min-width: 1000px) { .grid.three.feature-list { grid-template-columns: repeat(4, 1fr); } }
+.feature-list .card ul { padding-left: 1.1em; margin: 0; color: var(--muted); }
+.feature-list .card li { margin-bottom: 0.4em; }
+.feature-list .card li:last-child { margin-bottom: 0; }
+
+/* Feature log timeline */
+.timeline { list-style: none; padding: 0; margin: 28px 0 20px; position: relative; display: grid; gap: 16px; }
+.timeline::before { content: ""; position: absolute; left: 11px; top: 8px; bottom: 8px; width: 2px; background: var(--border); border-radius: 2px; }
+.timeline > li { position: relative; padding: 18px 22px; margin-left: 36px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.timeline > li::before { content: ""; position: absolute; left: -31px; top: 24px; width: 14px; height: 14px; border-radius: 50%; background: var(--bg-2); border: 2px solid var(--accent); }
+.timeline > li.latest { background: linear-gradient(135deg, rgba(106, 69, 245, 0.18), rgba(47, 99, 230, 0.12)); }
+.timeline > li.latest::before { background: var(--btn); border-color: transparent; box-shadow: 0 0 0 4px rgba(122, 96, 255, 0.25); }
+.tl-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; margin-bottom: 8px; }
+.tl-head h3 { margin: 0; font-size: 1.15rem; }
+.tl-head time { color: var(--muted); font-size: 0.9rem; }
+.tl-head .tag-new { margin: 0; }
+.timeline ul { margin: 0; padding-left: 1.1em; color: var(--muted); list-style: disc; }
+.timeline ul li { margin-bottom: 0.3em; }
+.timeline ul li:last-child { margin-bottom: 0; }
+.timeline strong { color: var(--text); }
