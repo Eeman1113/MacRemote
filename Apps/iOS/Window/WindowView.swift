@@ -80,6 +80,8 @@ struct WindowView: View {
                              if isFullScreen { chromeVisible.toggle() }
                          },
                          sendCommand: { client.send($0) })
+                // The keyboard slides over the viewer instead of squashing it (which would reset the zoom).
+                .ignoresSafeArea(.keyboard)
                 .ignoresSafeArea(edges: isFullScreen ? .all : [])
                 .opacity(model.hasFrame ? 1 : 0)
 
@@ -129,10 +131,13 @@ struct WindowView: View {
                            ? "On the Mac, open System Settings › Privacy & Security › Screen & System Audio Recording and turn on MacRemote Host. It’s only used while Window is open, and nothing is recorded."
                            : error.message,
                        action: ("Try Again", { model.retry() }))
+        case .idle where model.stoppedOnMac:
+            StatusCard(symbol: "eye.slash.fill", tint: .purple, title: "Stopped on your Mac",
+                       message: "Screen sharing was turned off from the Mac’s menu bar.",
+                       action: ("Resume", { model.togglePause() }))
         case .idle where model.isPausedByUser:
-            if !model.hasFrame {
-                StatusCard(symbol: "pause.circle", tint: .secondary, title: "Viewing paused", message: "Tap play to see your Mac again.")
-            }
+            StatusCard(symbol: "pause.circle", tint: .secondary, title: "Viewing paused",
+                       message: "Your Mac’s screen isn’t being shared.", action: ("Resume", { model.togglePause() }))
         default:
             EmptyView()
         }

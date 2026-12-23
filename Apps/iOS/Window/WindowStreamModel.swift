@@ -33,8 +33,10 @@ final class WindowStreamModel {
     private(set) var decodeFPS: Double = 0
     private(set) var droppedFrames = 0
     private(set) var hasFrame = false
-    /// The user tapped pause; the last frame stays on screen.
+    /// The user tapped pause (or the Mac stopped sharing); the last frame stays on screen.
     private(set) var isPausedByUser = false
+    /// Sharing was stopped from the Mac's menu bar.
+    private(set) var stoppedOnMac = false
 
     /// The display currently shown (or about to be).
     var currentDisplay: WindowDisplay? { info?.display }
@@ -95,15 +97,22 @@ final class WindowStreamModel {
     }
 
     func togglePause() {
+        stoppedOnMac = false
         isPausedByUser.toggle()
         if isPausedByUser { stopStreaming() } else { startIfPossible() }
     }
 
     func select(_ display: WindowDisplay) {
         selectedDisplayID = display.id
-        guard phase != .idle else { return startIfPossible() }
-        send?(.selectDisplay(display.id))
-        phase = .starting
+        switch phase {
+        case .streaming, .starting, .paused:
+            send?(.selectDisplay(display.id))
+            phase = .starting
+        case .idle, .failed:
+            // Nothing is running on the Mac; start fresh on the chosen display.
+            phase = .idle
+            startIfPossible()
+        }
     }
 
     func retry() {
@@ -198,6 +207,14 @@ final class WindowStreamModel {
             if phase != .idle { phase = .paused(reason) }
         case .stopped(.hostQuit):
             phase = .paused("MacRemote Host quit on the Mac.")
+        case .stopped(.stoppedOnMac):
+            // The Mac user stopped it: stay stopped until someone resumes on the phone.
+            isPausedByUser = true
+            stoppedOnMac = true
+            phase = .idle
+        case .stopped(.requested) where phase == .starting:
+            // The echo of an earlier stop arriving after a new start; the new stream is on its way.
+            break
         case .stopped:
             phase = .idle
         case .error(let error):

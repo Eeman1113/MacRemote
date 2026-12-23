@@ -53,16 +53,21 @@ struct WindowViewer: UIViewRepresentable {
     private func update(_ view: WindowScrollView) {
         if isActive {
             controller.view = view
-            if model.sink !== view { model.sink = view }
+            if model.sink !== view {
+                model.sink = view
+                // Becoming the visible viewer: tell the Mac this viewer's zoom (#13).
+                view.reportViewport()
+            }
         }
         view.mode = mode
         view.displayID = model.currentDisplay?.id
         view.sourcePixelWidth = CGFloat(model.currentDisplay?.pixelWidth ?? 0)
         if let displaySize { view.contentAspect = displaySize }
-        view.onViewportChange = { [weak model] zoom, longEdge in
+        // Only the visible viewer drives stream quality; a hidden one zoomed in mustn't keep detail mode on (#13).
+        view.onViewportChange = isActive ? { [weak model] zoom, longEdge in
             model?.updateViewport(zoom: zoom, viewerLongEdgePixels: longEdge)
             onZoomChange(zoom)
-        }
+        } : nil
         view.onSingleTap = onSingleTap
         view.sendCommand = sendCommand
     }
@@ -152,14 +157,26 @@ final class WindowScrollView: UIScrollView, UIScrollViewDelegate, WindowFrameSin
         super.layoutSubviews()
         guard bounds.width > 0, bounds.height > 0 else { return }
         if fittedFor != bounds.size {
-            // New size (rotation, full screen) or new display: re-fit the whole screen.
+            // New size (rotation, full screen) or new display: re-fit, keeping the zoom and the point being looked at.
+            let previous = fittedFor
             fittedFor = bounds.size
+            let previousZoom = zoomScale
+            let focus = previous == .zero ? nil : convert(CGPoint(x: bounds.midX, y: bounds.midY), to: frameView)
+            let oldSize = frameView.bounds.size
             setZoomScale(1, animated: false)
             let scale = min(bounds.width / contentAspect.width, bounds.height / contentAspect.height)
             let fitted = CGSize(width: contentAspect.width * scale, height: contentAspect.height * scale)
             frameView.frame = CGRect(origin: .zero, size: fitted)
             contentSize = fitted
             updateMaximumZoom()
+            centerContent()
+            if previousZoom > 1.01, let focus, oldSize.width > 0 {
+                // Same spot, same magnification, in the new layout.
+                let mapped = CGPoint(x: focus.x / oldSize.width * fitted.width, y: focus.y / oldSize.height * fitted.height)
+                zoom(to: zoomRect(center: mapped, scale: min(previousZoom, maximumZoomScale)), animated: false)
+            } else {
+                contentOffset = CGPoint(x: -contentInset.left, y: -contentInset.top)
+            }
             reportViewport()
         }
         centerContent()
@@ -187,7 +204,7 @@ final class WindowScrollView: UIScrollView, UIScrollViewDelegate, WindowFrameSin
         reportViewport()
     }
 
-    private func reportViewport() {
+    func reportViewport() {
         let longEdgePixels = Int(max(frameView.bounds.width, frameView.bounds.height) * traitCollection.displayScale)
         onViewportChange?(Double(zoomScale), longEdgePixels)
     }
