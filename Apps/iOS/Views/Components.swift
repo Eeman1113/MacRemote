@@ -121,6 +121,12 @@ struct PermissionHint: View {
 struct ConnectionPill: View {
     @Environment(RemoteClient.self) private var client
     @Environment(\.openMacs) private var openMacs
+    /// Shows the Mac's name; off where space is tight (Window's top bar), leaving the status dot and chevron.
+    var showsName = true
+    /// Fixed capsule height, to line up with neighbouring controls.
+    var height: CGFloat?
+    /// Longest the name may get before it truncates.
+    var maxNameWidth: CGFloat?
 
     var body: some View {
         Button {
@@ -130,15 +136,19 @@ struct ConnectionPill: View {
                 Circle()
                     .fill(client.isConnected ? .green : .orange)
                     .frame(width: 7, height: 7)
-                Text(client.connectedHostName ?? "Not Connected")
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(1)
+                if showsName {
+                    Text(client.connectedHostName ?? "Not Connected")
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                        .frame(maxWidth: maxNameWidth)
+                }
                 Image(systemName: "chevron.down")
                     .font(.caption2.weight(.bold))
                     .foregroundStyle(.secondary)
             }
             .padding(.horizontal, 12)
-            .padding(.vertical, 7)
+            .padding(.vertical, height == nil ? 7 : 0)
+            .frame(height: height)
             .glassEffect(.regular.interactive(), in: .capsule)
         }
         .buttonStyle(.plain)

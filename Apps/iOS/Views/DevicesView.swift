@@ -174,18 +174,40 @@ private struct SettingsSection: View {
                 Label("Trackpad Gestures", systemImage: "hand.draw")
             }
         }
+        // Plain HStack rows with a fixed row count. The earlier menu-style Picker row plus a conditionally inserted
+        // LabeledContent holding a Label left a large empty area under the last row of this card on iPhone (the
+        // footer ended up at the bottom of the screen); these rows size to their text like the other sections.
         Section {
-            Picker("Connection", selection: $client.connectionMode) {
-                ForEach(ConnectionMode.allCases) { mode in
-                    Text(mode.title).tag(mode)
+            HStack {
+                Text("Connection")
+                Spacer(minLength: 12)
+                Menu {
+                    Picker("Connection", selection: $client.connectionMode) {
+                        ForEach(ConnectionMode.allCases) { mode in
+                            Text(mode.title).tag(mode)
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(client.connectionMode.title)
+                        Image(systemName: "chevron.up.chevron.down").font(.caption.weight(.semibold))
+                    }
+                    .foregroundStyle(.tint)
                 }
+                .accessibilityLabel("Connection, \(client.connectionMode.title)")
             }
-            .pickerStyle(.menu)
-            if let direct = client.connectedOverDirect {
-                LabeledContent("Connected Over") {
-                    Label(direct ? "Direct Wi-Fi" : "Wi-Fi Network", systemImage: direct ? "dot.radiowaves.left.and.right" : "wifi")
-                }
+            HStack {
+                Text("Connected Over")
+                Spacer(minLength: 12)
+                let direct = client.connectedOverDirect
+                Image(systemName: direct == true ? "dot.radiowaves.left.and.right" : direct == false ? "wifi" : "wifi.slash")
+                    .foregroundStyle(.tint)
+                    .accessibilityHidden(true)
+                Text(direct == true ? "Direct Wi-Fi" : direct == false ? "Wi-Fi Network" : "Not Connected")
+                    .foregroundStyle(.secondary)
             }
+            .lineLimit(1)
+            .accessibilityElement(children: .combine)
         } header: {
             Text("Connection")
         } footer: {

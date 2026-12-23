@@ -35,6 +35,8 @@ final class RemoteClient {
     /// Window (live screen view). Shares this client's session.
     let window = WindowStreamModel()
     @ObservationIgnored private var windowSupportPending = false
+    /// The Mac whose screen `window` last showed.
+    @ObservationIgnored private var windowHostID: UUID?
     private(set) var apps: [AppInfo] = []
     private(set) var artwork: (id: String, image: UIImage)?
     private(set) var trusted: [PairedPeer] = []
@@ -57,7 +59,15 @@ final class RemoteClient {
         didSet {
             guard connectionMode != oldValue else { return }
             UserDefaults.standard.set(connectionMode.rawValue, forKey: ConnectionMode.defaultsKey)
+            wifiUnreachable.removeAll()
+            if connectionMode == .automatic {
+                // Keep the direct browser for a live direct connection, so it can reconnect the same way.
+                isFallingBack = connectedOverDirect == true
+            } else {
+                fallbackTask?.cancel()
+            }
             updateDirectDiscovery()
+            if connectionMode == .automatic { scheduleFallback(restart: false) }
             // Leave a direct connection the new mode doesn't allow.
             if connectionMode == .wifiOnly, connectedOverDirect == true, let id = connectedHostID {
                 closeConnection()
@@ -105,6 +115,9 @@ final class RemoteClient {
     private var migrateTask: Task<Void, Never>?
     /// Automatic mode found nothing on Wi-Fi in time, so it's also looking over direct Wi-Fi.
     private var isFallingBack = false
+    /// Macs that Bonjour shows on Wi-Fi but that couldn't be reached there (e.g. a network that blocks
+    /// device-to-device traffic). Automatic connects to these over direct Wi-Fi and doesn't migrate back.
+    private var wifiUnreachable: Set<UUID> = []
     private var pendingOverDirect = false
     private var connection: SecureConnection?
     private var handshake: ClientHandshake?
@@ -171,6 +184,8 @@ final class RemoteClient {
         // Free the direct Wi-Fi link (AirDrop's) while the app isn't in use.
         fallbackTask?.cancel()
         isFallingBack = false
+        // The network may be different next time; give Wi-Fi another chance.
+        wifiUnreachable.removeAll()
         stopDirectBrowsing()
         // Keep a pairing in progress; otherwise drop the socket and reconnect on return.
         if case .pairing = phase { return }
@@ -199,23 +214,38 @@ final class RemoteClient {
         updateDirectDiscovery()
     }
 
-    /// Automatic mode: if no trusted Mac shows up on Wi-Fi soon, also look over direct Wi-Fi.
-    private func scheduleFallback() {
+    /// Automatic mode: if the Mac doesn't show up on Wi-Fi soon, also look over direct Wi-Fi.
+    /// - Parameter restart: start the wait over; false keeps a wait that is already running.
+    private func scheduleFallback(restart: Bool = true) {
+        if !restart, let fallbackTask, !fallbackTask.isCancelled { return }
         fallbackTask?.cancel()
         guard connectionMode == .automatic, !isFallingBack else { return }
         fallbackTask = Task { [weak self] in
             try? await Task.sleep(for: ConnectionMode.fallbackDelay)
-            guard let self, !Task.isCancelled, self.isActive else { return }
-            let trustedOnWiFi = self.trusted.contains { self.wifiFound[$0.id] != nil }
-            if !trustedOnWiFi, !self.isConnectedOverWiFi {
-                Self.log.info("No trusted Mac on Wi-Fi; also searching over direct Wi-Fi")
-                self.isFallingBack = true
-                self.updateDirectDiscovery()
-            }
+            guard let self, !Task.isCancelled else { return }
+            self.fallbackTask = nil
+            guard self.isActive, self.connectionMode == .automatic, self.needsDirectFallback else { return }
+            Self.log.info("Mac not found on Wi-Fi; also searching over direct Wi-Fi")
+            self.isFallingBack = true
+            self.updateDirectDiscovery()
         }
     }
 
     private var isConnectedOverWiFi: Bool { isConnected && connectedOverDirect == false }
+
+    /// Whether the Mac we want isn't reachable over the shared Wi-Fi network.
+    private var needsDirectFallback: Bool {
+        if isConnectedOverWiFi { return false }
+        switch phase {
+        case .connecting(let id, _), .pairing(let id, _, _, _):
+            // Reaching one particular Mac (e.g. reconnecting): only that Mac matters, not other trusted ones.
+            return wifiFound[id] == nil || wifiUnreachable.contains(id)
+        default:
+            // Before the first pairing any Mac on Wi-Fi will do; afterwards, any trusted one.
+            if trusted.isEmpty { return wifiFound.isEmpty }
+            return !trusted.contains { wifiFound[$0.id] != nil && !wifiUnreachable.contains($0.id) }
+        }
+    }
 
     /// Starts or stops the direct Wi-Fi (AWDL) browser according to the mode and the fallback state.
     private func updateDirectDiscovery() {
@@ -286,13 +316,17 @@ final class RemoteClient {
 
     /// Automatic mode: once the Mac is reachable on Wi-Fi again, leave direct Wi-Fi.
     private func wifiDiscoveryChanged() {
-        if trusted.contains(where: { wifiFound[$0.id] != nil }), !(connectedOverDirect ?? false) {
+        let usingDirect = connectedOverDirect == true || (connection != nil && pendingOverDirect)
+        if !needsDirectFallback, !usingDirect {
             // Found on Wi-Fi and not using direct: stop the fallback search.
             fallbackTask?.cancel()
             isFallingBack = false
             updateDirectDiscovery()
+        } else if needsDirectFallback, !isFallingBack {
+            // The Mac dropped off Wi-Fi: start the wait before looking over direct Wi-Fi.
+            scheduleFallback(restart: false)
         }
-        guard connectedOverDirect == true, let id = connectedHostID, wifiFound[id] != nil else {
+        guard connectedOverDirect == true, let id = connectedHostID, wifiFound[id] != nil, !wifiUnreachable.contains(id) else {
             migrateTask?.cancel()
             return
         }
@@ -302,13 +336,14 @@ final class RemoteClient {
             try? await Task.sleep(for: .seconds(3))
             guard let self, !Task.isCancelled else { return }
             self.migrateTask = nil
-            guard self.connectedOverDirect == true, self.connectedHostID == id, self.wifiFound[id] != nil else { return }
+            guard self.connectedOverDirect == true, self.connectedHostID == id, self.wifiFound[id] != nil,
+                  !self.wifiUnreachable.contains(id) else { return }
             Self.log.info("Mac reachable on Wi-Fi again; moving off direct Wi-Fi")
             self.closeConnection()
             self.phase = .idle
-            self.isFallingBack = false
-            self.updateDirectDiscovery()
-            self.connect(to: id)
+            // As a reconnect, so a Wi-Fi attempt that fails retries (and can fall back) instead of giving up.
+            // The direct browser keeps running until the Wi-Fi connection is established.
+            self.connect(to: id, isReconnect: true)
         }
     }
 
@@ -348,10 +383,13 @@ final class RemoteClient {
         }
 
         handshake = ClientHandshake(deviceID: deviceID, deviceName: deviceName, mode: mode)
-        // Wi-Fi whenever the Mac was found there; direct Wi-Fi only for a Mac found only that way.
-        let overDirect = wifiFound[hostID] == nil && (connectionMode == .direct || directFound[hostID] != nil)
+        // Wi-Fi whenever the Mac was found there; direct Wi-Fi only for a Mac found only that way, or one that
+        // Bonjour shows on Wi-Fi but that couldn't be reached there.
+        let wifiUsable = wifiFound[hostID] != nil && !(connectionMode != .wifiOnly && wifiUnreachable.contains(hostID) && directFound[hostID] != nil)
+        let overDirect = !wifiUsable && (connectionMode == .direct || directFound[hostID] != nil)
         pendingOverDirect = overDirect
-        let connection = SecureConnection(connection: NWConnection(to: endpoint, using: SecureConnection.parameters(peerToPeer: overDirect)))
+        let target = overDirect ? directFound[hostID]?.endpoint ?? endpoint : endpoint
+        let connection = SecureConnection(connection: NWConnection(to: target, using: SecureConnection.parameters(peerToPeer: overDirect)))
         connection.onReady = { [weak self, weak connection] in
             guard let self, let connection, var handshake = self.handshake else { return }
             connection.sendHandshake(handshake.start())
@@ -372,11 +410,38 @@ final class RemoteClient {
             try? await Task.sleep(for: .seconds(10))
             guard let self, !Task.isCancelled else { return }
             switch self.phase {
-            case .connecting, .pairing(_, _, nil, _):
+            case .connecting(let id, let isReconnect):
+                if self.retryOverDirect(id, isReconnect: isReconnect) { return }
+                self.fail("Couldn’t reach the Mac. Check that both devices are on the same network.")
+            case .pairing(let id, _, nil, _):
+                if self.retryOverDirect(id, isReconnect: false) { return }
                 self.fail("Couldn’t reach the Mac. Check that both devices are on the same network.")
             default: break
             }
         }
+    }
+
+    /// Automatic mode: a Wi-Fi attempt failed before the session was up. Look over direct Wi-Fi too, and if the
+    /// Mac is already visible there, remember that Wi-Fi doesn't work for it and retry over direct Wi-Fi at once.
+    /// Returns whether a direct attempt was started.
+    private func retryOverDirect(_ hostID: UUID, isReconnect: Bool) -> Bool {
+        if pendingOverDirect {
+            // Direct Wi-Fi didn't work either, so the Mac is simply away (asleep, restarting): Wi-Fi wasn't to blame.
+            wifiUnreachable.remove(hostID)
+            return false
+        }
+        guard connectionMode == .automatic, isActive else { return false }
+        if !isFallingBack {
+            isFallingBack = true
+            updateDirectDiscovery()
+        }
+        // Only blame Wi-Fi once the Mac is known to be reachable another way; a Mac that is simply restarting
+        // must not leave this phone on direct Wi-Fi (and AirDrop's link busy) once it's back.
+        guard directFound[hostID] != nil else { return false }
+        wifiUnreachable.insert(hostID)
+        Self.log.info("Couldn’t reach the Mac over Wi-Fi; trying direct Wi-Fi")
+        connect(to: hostID, isReconnect: isReconnect)
+        return true
     }
 
     /// The user verified the code matches the one on the Mac.
@@ -458,6 +523,7 @@ final class RemoteClient {
         phase = .connected(hostID: host.id)
         connectedOverDirect = pendingOverDirect
         if connectedOverDirect == false {
+            wifiUnreachable.remove(host.id)
             // Connected over Wi-Fi: the direct fallback isn't needed.
             fallbackTask?.cancel()
             isFallingBack = false
@@ -465,6 +531,10 @@ final class RemoteClient {
         }
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         startHeartbeat()
+        if windowHostID != host.id {
+            if windowHostID != nil { window.hostChanged() }
+            windowHostID = host.id
+        }
         windowSupportPending = true
     }
 
@@ -515,6 +585,8 @@ final class RemoteClient {
     /// Sends a command to the connected Mac. High-frequency commands are fire-and-forget.
     func send(_ command: RemoteCommand) {
         guard isConnected, let connection else { return }
+        // Older hosts don't know pointer.moveTo; it only exists alongside Window.
+        if case .movePointerTo = command, !supportsWindow { return }
         let envelope = CommandEnvelope(command: command)
         if envelope.wantsResponse {
             if pendingCommands.count > 64 { pendingCommands.removeAll() }
@@ -554,8 +626,12 @@ final class RemoteClient {
     private func connectionClosed(_ reason: SecureConnection.CloseReason) {
         let wasConnected = isConnected
         let hostID = activeHostID
+        let wasReconnecting = isReconnecting
         closeConnection()
         guard !userClosed else { return }
+
+        // Never got a session over Wi-Fi: try direct Wi-Fi (Automatic) before reporting a failure.
+        if !wasConnected, let hostID, case .connecting = phase, retryOverDirect(hostID, isReconnect: wasReconnecting) { return }
 
         if case .pairing = phase {
             phase = .failed(hostID: hostID, message: "Pairing was cancelled on the Mac.")
@@ -585,6 +661,8 @@ final class RemoteClient {
         let delay = min(8, 0.5 * pow(2, Double(reconnectAttempt)))
         reconnectAttempt += 1
         phase = .connecting(hostID: hostID, isReconnect: true)
+        // Automatic: if the Mac has left the Wi-Fi network, start the wait before looking over direct Wi-Fi.
+        if connectionMode == .automatic, !isFallingBack, needsDirectFallback { scheduleFallback(restart: false) }
         reconnectTask?.cancel()
         reconnectTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(delay))

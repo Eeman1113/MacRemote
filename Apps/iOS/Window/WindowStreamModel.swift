@@ -38,6 +38,22 @@ final class WindowStreamModel {
     /// Sharing was stopped from the Mac's menu bar.
     private(set) var stoppedOnMac = false
 
+    /// One second of real stream measurements, for the sparklines.
+    struct StatsSample: Equatable {
+        var captureFPS: Double
+        var encodeFPS: Double
+        var decodeFPS: Double
+        /// Encoder target, bits per second.
+        var bitrate: Double
+        /// What the phone actually received and decoded (acked), bits per second.
+        var delivered: Double
+        var latencyMilliseconds: Double
+    }
+
+    /// The last `historyLength` seconds of measurements, oldest first (one sample per stats message from the Mac).
+    private(set) var history: [StatsSample] = []
+    static let historyLength = 30
+
     /// The display currently shown (or about to be).
     var currentDisplay: WindowDisplay? { info?.display }
 
@@ -125,6 +141,26 @@ final class WindowStreamModel {
         if isViewerVisible, !isPausedByUser { startIfPossible() }
     }
 
+    /// Connected to a different Mac than last time: forget everything about the previous Mac's screen, so its
+    /// last frame, displays and stats never show while talking to another one.
+    func hostChanged() {
+        stopTask?.cancel()
+        statsTask?.cancel()
+        resetDecoding()
+        phase = .idle
+        displays = []
+        info = nil
+        hostStats = nil
+        history.removeAll()
+        lastImage = nil
+        hasFrame = false
+        decodeFPS = 0
+        droppedFrames = 0
+        selectedDisplayID = nil
+        isPausedByUser = false
+        stoppedOnMac = false
+    }
+
     /// The session dropped. Keep the last frame visible; the client reconnects on its own.
     func connectionLost() {
         if phase != .idle, !isFailed { phase = .idle }
@@ -144,6 +180,7 @@ final class WindowStreamModel {
         }
         resetDecoding()
         phase = .starting
+        history.removeAll()
         let limits = Self.decoderLimits()
         send?(.start(WindowStartRequest(displayID: selectedDisplayID, maxLongEdge: limits.long, maxShortEdge: limits.short)))
         if let lastViewport { send?(.viewport(lastViewport)) }
@@ -203,6 +240,10 @@ final class WindowStreamModel {
             if phase != .idle { phase = .streaming }
         case .stats(let stats):
             hostStats = stats
+            history.append(StatsSample(captureFPS: stats.captureFPS, encodeFPS: stats.encodeFPS, decodeFPS: decodeFPS,
+                                       bitrate: Double(stats.bitrate), delivered: Double(stats.estimatedBandwidth),
+                                       latencyMilliseconds: stats.latencyMilliseconds))
+            if history.count > Self.historyLength { history.removeFirst(history.count - Self.historyLength) }
         case .paused(let reason):
             if phase != .idle { phase = .paused(reason) }
         case .stopped(.hostQuit):
@@ -267,12 +308,12 @@ final class WindowStreamModel {
 
     // MARK: Presentation helpers
 
-    /// "HD · 30 fps"-style summary for the quality badge.
+    /// "HD 30 fps"-style summary for the quality badge.
     var qualityLabel: String? {
         guard let info, phase == .streaming else { return nil }
         let long = max(info.width, info.height)
         let tier = long >= 2800 ? "Native" : long >= 1800 ? "HD" : long >= 1200 ? "SD+" : "Low"
-        return "\(tier) · \(info.framesPerSecond) fps"
+        return "\(tier) \(info.framesPerSecond) fps"
     }
 
     enum QualityLevel { case good, fair, poor }

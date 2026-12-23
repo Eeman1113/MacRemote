@@ -25,6 +25,10 @@ struct WindowView: View {
     @State private var isOnScreen = false
 
     private var model: WindowStreamModel { client.window }
+    /// Every capsule and circle in the top bar shares this height.
+    private static let barHeight: CGFloat = 40
+    /// Every control in the bottom bar shares this height.
+    private static let controlHeight: CGFloat = 44
 
     var body: some View {
         Group {
@@ -143,27 +147,24 @@ struct WindowView: View {
         }
     }
 
+    /// The widest layout that fits on one line: names drop first from the Mac pill, then from the display
+    /// picker, so nothing ever wraps or squeezes into "Ee…" (iPhone portrait shows icons, landscape shows names).
     private var topBar: some View {
+        ViewThatFits(in: .horizontal) {
+            topBarRow(macName: true, displayName: true)
+            topBarRow(macName: false, displayName: true)
+            topBarRow(macName: false, displayName: false)
+        }
+    }
+
+    private func topBarRow(macName: Bool, displayName: Bool) -> some View {
         HStack(spacing: 8) {
-            ConnectionPill()
+            ConnectionPill(showsName: macName, height: Self.barHeight, maxNameWidth: 160)
             if let label = model.qualityLabel {
-                Button {
-                    showsStats.toggle()
-                } label: {
-                    HStack(spacing: 6) {
-                        Circle().fill(qualityColor).frame(width: 7, height: 7)
-                        Text("LIVE").font(.caption2.weight(.heavy)).foregroundStyle(.red)
-                        Text(label).font(.caption.weight(.semibold)).monospacedDigit()
-                    }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 7)
-                    .glassEffect(.regular, in: .capsule)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Live, \(label). Shows stream details")
+                LiveBadge(model: model, label: label, height: Self.barHeight) { showsStats.toggle() }
             }
             Spacer(minLength: 0)
-            DisplayPicker(model: model)
+            DisplayPicker(model: model, compact: !displayName, height: Self.barHeight)
             Button(isFullScreen ? "Exit Full Screen" : "Full Screen",
                    systemImage: isFullScreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") {
                 isFullScreen.toggle()
@@ -171,29 +172,16 @@ struct WindowView: View {
             }
             .labelStyle(.iconOnly)
             .font(.headline)
-            .frame(width: 40, height: 40)
+            .frame(width: Self.barHeight, height: Self.barHeight)
             .glassEffect(.regular.interactive(), in: .circle)
-        }
-    }
-
-    private var qualityColor: Color {
-        switch model.qualityLevel {
-        case .good: .green
-        case .fair: .yellow
-        case .poor: .red
         }
     }
 
     private var controlBar: some View {
         GlassEffectContainer(spacing: 8) {
             HStack(spacing: 8) {
-                Picker("Touch", selection: $mode) {
-                    Label("View", systemImage: "eye").tag(WindowInteractionMode.view)
-                    Label("Control", systemImage: "cursorarrow.click.2").tag(WindowInteractionMode.control)
-                }
-                .pickerStyle(.segmented)
-                .frame(maxWidth: 170)
-                .accessibilityHint("View zooms and pans. Control clicks where you tap.")
+                // A glass capsule the same height as the round buttons (a segmented picker is shorter).
+                ModeSwitch(mode: $mode, height: Self.controlHeight)
 
                 barButton(showsTrackpad ? "Hide Trackpad" : "Trackpad", systemImage: "hand.point.up.left.fill", isOn: showsTrackpad) {
                     showsTrackpad.toggle()
@@ -234,7 +222,7 @@ struct WindowView: View {
                 } label: {
                     Image(systemName: "ellipsis")
                         .font(.headline)
-                        .frame(width: 44, height: 44)
+                        .frame(width: Self.controlHeight, height: Self.controlHeight)
                         .glassEffect(.regular.interactive(), in: .circle)
                 }
                 .accessibilityLabel("More viewer options")
@@ -247,7 +235,7 @@ struct WindowView: View {
         Button(title, systemImage: systemImage, action: action)
             .labelStyle(.iconOnly)
             .font(.headline)
-            .frame(width: 44, height: 44)
+            .frame(width: Self.controlHeight, height: Self.controlHeight)
             .foregroundStyle(isOn ? .white : .primary)
             .glassEffect(isOn ? .regular.tint(.accentColor).interactive() : .regular.interactive(), in: .circle)
             .sensoryFeedback(.selection, trigger: isOn)
@@ -286,7 +274,10 @@ struct WindowView: View {
 /// Switches which Mac display is shown. Only appears when the Mac has more than one.
 struct DisplayPicker: View {
     let model: WindowStreamModel
+    /// Icon only, no display name.
     var compact = false
+    /// Fixed capsule height, to line up with neighbouring controls.
+    var height: CGFloat?
 
     var body: some View {
         if model.displays.count > 1 {
@@ -314,7 +305,8 @@ struct DisplayPicker: View {
                 }
                 .font(.caption.weight(.semibold))
                 .padding(.horizontal, 10)
-                .padding(.vertical, 8)
+                .padding(.vertical, height == nil ? 8 : 0)
+                .frame(height: height)
                 .glassEffect(.regular.interactive(), in: .capsule)
             }
             .buttonStyle(.plain)
@@ -347,20 +339,58 @@ private struct StatusCard: View {
     }
 }
 
-/// Development diagnostics: capture/encode/decode rates, bitrate, bandwidth, latency, drops, resolution.
+/// The LIVE capsule: resolution tier and frame rate, with the real end-to-end latency of the last 30 seconds
+/// drawn as a tiny line. Tapping it shows the stream details.
+private struct LiveBadge: View {
+    let model: WindowStreamModel
+    let label: String
+    let height: CGFloat
+    let action: () -> Void
+
+    var body: some View {
+        let latency = model.history.map(\.latencyMilliseconds)
+        Button(action: action) {
+            HStack(spacing: 5) {
+                Circle().fill(.red).frame(width: 6, height: 6)
+                Text("LIVE").font(.caption2.weight(.heavy)).foregroundStyle(.red)
+                Sparkline(values: latency, minimumMax: 100, color: model.qualityLevel.color)
+                    .frame(width: 28, height: 12)
+                Text(label).font(.caption.weight(.semibold)).monospacedDigit()
+            }
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 10)
+            .frame(height: height)
+            .glassEffect(.regular.interactive(), in: .capsule)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Live, \(label)")
+        .accessibilityValue(Sparkline.describe(latency, name: "Latency", unit: "ms"))
+        .accessibilityHint("Shows stream details")
+    }
+}
+
+/// Stream details: capture/encode/decode rates, bitrate, delivered rate, latency, drops, resolution, each rate
+/// with its real history over the last 30 seconds.
 private struct StatsPanel: View {
     let model: WindowStreamModel
 
     var body: some View {
         let stats = model.hostStats
-        Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 3) {
+        let history = model.history
+        Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 4) {
             row("Resolution", stats.map { "\($0.width)×\($0.height)" } ?? "-")
             row("Mode", model.info?.mode.capitalized ?? "-")
-            row("Capture / Encode", stats.map { "\(Int($0.captureFPS)) / \(Int($0.encodeFPS)) fps" } ?? "-")
-            row("Decode", "\(Int(model.decodeFPS)) fps")
-            row("Bitrate", stats.map { Self.rate($0.bitrate) } ?? "-")
-            row("Bandwidth", stats.map { Self.rate($0.estimatedBandwidth) } ?? "-")
-            row("Latency", stats.map { "\(Int($0.latencyMilliseconds)) ms" } ?? "-")
+            row("Capture / Encode", stats.map { "\(Int($0.captureFPS)) / \(Int($0.encodeFPS)) fps" } ?? "-",
+                history.map(\.encodeFPS), minimumMax: 30, color: .accentColor)
+            row("Decode", "\(Int(model.decodeFPS)) fps", history.map(\.decodeFPS), minimumMax: 30, color: .accentColor)
+            row("Target Bitrate", stats.map { Self.rate($0.bitrate) } ?? "-",
+                history.map(\.bitrate), minimumMax: 1_000_000, color: .purple)
+            // Acked bytes per second: what actually reached the phone. Tiny on a static screen (nothing to send).
+            row("Delivered", stats.map { Self.rate($0.estimatedBandwidth) } ?? "-",
+                history.map(\.delivered), minimumMax: 1_000_000, color: .purple)
+            row("Latency", stats.map { "\(Int($0.latencyMilliseconds)) ms" } ?? "-",
+                history.map(\.latencyMilliseconds), minimumMax: 100, color: model.qualityLevel.color)
             row("Skipped / Dropped", "\(stats?.skippedFrames ?? 0) / \(model.droppedFrames)")
         }
         .font(.caption2.monospacedDigit())
@@ -369,14 +399,139 @@ private struct StatsPanel: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func row(_ title: String, _ value: String) -> some View {
+    private func row(_ title: String, _ value: String, _ series: [Double]? = nil, minimumMax: Double = 1,
+                     color: Color = .accentColor) -> some View {
         GridRow {
             Text(title).foregroundStyle(.secondary)
             Text(value).fontWeight(.semibold)
+            if let series {
+                Sparkline(values: series, minimumMax: minimumMax, color: color)
+                    .frame(width: 48, height: 14)
+            } else {
+                Color.clear.frame(width: 48, height: 14)
+            }
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityValue(value)
     }
 
     static func rate(_ bits: Int) -> String {
         bits >= 1_000_000 ? String(format: "%.1f Mb/s", Double(bits) / 1_000_000) : "\(bits / 1000) kb/s"
+    }
+}
+
+extension WindowStreamModel.QualityLevel {
+    var color: Color {
+        switch self {
+        case .good: .green
+        case .fair: .yellow
+        case .poor: .red
+        }
+    }
+}
+
+/// A tiny line chart of a metric's recent history, newest sample at the right edge.
+///
+/// The scale is fixed at 0 and tops out at the larger of the largest sample and `minimumMax`, so a steady value
+/// draws a truly flat line and small jitter doesn't fill the whole height.
+struct Sparkline: View {
+    let values: [Double]
+    let minimumMax: Double
+    let color: Color
+    var capacity = WindowStreamModel.historyLength
+
+    var body: some View {
+        Canvas { context, size in
+            let samples = values.suffix(capacity).map { $0.isFinite ? max(0, $0) : 0 }
+            let lineWidth: CGFloat = 1.5
+            let height = size.height - lineWidth
+            // Baseline (the zero line), so an empty or all-zero history still reads as a chart.
+            var baseline = Path()
+            baseline.move(to: CGPoint(x: 0, y: size.height - lineWidth / 2))
+            baseline.addLine(to: CGPoint(x: size.width, y: size.height - lineWidth / 2))
+            context.stroke(baseline, with: .color(color.opacity(0.25)), lineWidth: 1)
+            guard let last = samples.last else { return }
+
+            let top = max(samples.max() ?? 0, minimumMax)
+            let step = size.width / CGFloat(max(capacity - 1, 1))
+            let start = size.width - step * CGFloat(samples.count - 1)
+            func point(_ index: Int, _ value: Double) -> CGPoint {
+                CGPoint(x: start + step * CGFloat(index), y: lineWidth / 2 + height * (1 - CGFloat(value / top)))
+            }
+            var line = Path()
+            for (index, value) in samples.enumerated() {
+                if index == 0 { line.move(to: point(index, value)) } else { line.addLine(to: point(index, value)) }
+            }
+            var fill = line
+            fill.addLine(to: CGPoint(x: size.width, y: size.height))
+            fill.addLine(to: CGPoint(x: start, y: size.height))
+            fill.closeSubpath()
+            context.fill(fill, with: .linearGradient(Gradient(colors: [color.opacity(0.35), color.opacity(0)]),
+                                                     startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
+            context.stroke(line, with: .color(color), style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
+            // The newest sample as a dot, so a single sample is visible too.
+            let end = point(samples.count - 1, last)
+            context.fill(Path(ellipseIn: CGRect(x: end.x - 1.5, y: end.y - 1.5, width: 3, height: 3)), with: .color(color))
+        }
+        .accessibilityHidden(true)
+    }
+
+    /// "Latency 73 ms, steady" for VoiceOver: the newest value and which way it's heading.
+    static func describe(_ values: [Double], name: String, unit: String) -> String {
+        guard let last = values.last else { return "\(name) not measured yet" }
+        let recent = values.suffix(5), earlier = values.dropLast(5).suffix(5)
+        var trend = "steady"
+        if !earlier.isEmpty {
+            let now = recent.reduce(0, +) / Double(recent.count)
+            let before = earlier.reduce(0, +) / Double(earlier.count)
+            let change = now - before
+            if abs(change) > max(10, before * 0.2) { trend = change > 0 ? "rising" : "falling" }
+        }
+        return "\(name) \(Int(last)) \(unit), \(trend)"
+    }
+}
+
+/// View / Control switch: a glass capsule the same height as the round buttons next to it.
+private struct ModeSwitch: View {
+    @Binding var mode: WindowInteractionMode
+    let height: CGFloat
+    @Namespace private var selection
+
+    var body: some View {
+        HStack(spacing: 2) {
+            segment(.view, title: "View")
+            segment(.control, title: "Control")
+        }
+        .padding(3)
+        .frame(height: height)
+        .glassEffect(.regular.interactive(), in: .capsule)
+        .sensoryFeedback(.selection, trigger: mode)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Touch mode")
+        .accessibilityHint("View zooms and pans. Control clicks where you tap.")
+    }
+
+    private func segment(_ value: WindowInteractionMode, title: String) -> some View {
+        let isSelected = mode == value
+        return Button {
+            withAnimation(.snappy) { mode = value }
+        } label: {
+            Text(title)
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(1)
+                .fixedSize()
+                .foregroundStyle(isSelected ? .primary : .secondary)
+                .padding(.horizontal, 14)
+                .frame(maxHeight: .infinity)
+                .background {
+                    if isSelected {
+                        Capsule().fill(.white.opacity(0.18)).matchedGeometryEffect(id: "selected", in: selection)
+                    }
+                }
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

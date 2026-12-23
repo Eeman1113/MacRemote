@@ -128,7 +128,8 @@ struct TypingPreview: View {
                 if text.isEmpty && !isTyping {
                     Text(placeholder).foregroundStyle(.secondary)
                 } else {
-                    Text(text) + Text("▏").foregroundStyle(Color.accentColor.opacity(cursorOn ? 1 : 0))
+                    let cursor = Text("▏").foregroundStyle(Color.accentColor.opacity(cursorOn ? 1 : 0))
+                    Text("\(Text(verbatim: text))\(cursor)")
                 }
             }
             .font(.system(.body, design: .monospaced))
