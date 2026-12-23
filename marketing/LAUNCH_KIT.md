@@ -179,7 +179,7 @@ Honest limits: local network only (not an internet remote desktop), up to 30 fps
 Also fixed: AirDrop was unreliable while MacRemote was open. It now uses your Wi-Fi network first and only falls back to direct Wi-Fi when needed.
 
 GitHub: https://github.com/Eeman1113/MacRemote
-Window guide: https://eeman1113.github.io/MacRemote/see-mac-screen-on-iphone/
+Window: https://eeman1113.github.io/MacRemote/#window
 
 Feedback welcome, especially on how readable text is on your displays.
 ```

@@ -27,8 +27,8 @@ Tagline: "Remotely control your Mac from anywhere in your room."
 
 ## Pages
 
-- [Home](https://eeman1113.github.io/MacRemote/): Features, downloads, gestures, security, comparison and FAQ.
-- [See your Mac's screen on your iPhone or Android](https://eeman1113.github.io/MacRemote/see-mac-screen-on-iphone/): Window guide: live screen view, zoom, displays, Control mode, privacy and limits.
+- [Home](https://eeman1113.github.io/MacRemote/): Features, Window, what's new (release timeline), downloads, gestures, security, comparison and FAQ.
+- [Window](https://eeman1113.github.io/MacRemote/#window): See your Mac's screen on your iPhone or Android phone: live view, zoom into small text, displays, View and Control modes, privacy.
 - [Control your Mac from your iPhone](https://eeman1113.github.io/MacRemote/control-mac-from-iphone/): Free step-by-step iPhone setup and pairing.
 - [Android phone as a Mac trackpad](https://eeman1113.github.io/MacRemote/android-phone-as-mac-trackpad/): Android APK setup, trackpad gestures and keyboard.
 - [Remote Mouse alternative](https://eeman1113.github.io/MacRemote/remote-mouse-alternative/): Honest comparison with Remote Mouse, Unified Remote and KDE Connect.

@@ -3,7 +3,7 @@ Release title (suggested): MacRemote 0.5.0: Window, see and control your Mac's s
 Alternative: MacRemote 0.5.0: your Mac's screen, live on your iPhone or Android
 Tag: v0.5.0 (from main). Paste everything below this comment as the release body. Do not include this comment.
 -->
-**MacRemote: remotely control your Mac from anywhere in your room.** A free, open-source app that turns your iPhone or Android phone into a trackpad, keyboard and media remote for your Mac, and now a live view of its screen. Local network only, end-to-end encrypted, no account. [Website](https://eeman1113.github.io/MacRemote/) · [Setup guide](https://github.com/Eeman1113/MacRemote#quick-start) · [Window guide](https://eeman1113.github.io/MacRemote/see-mac-screen-on-iphone/)
+**MacRemote: remotely control your Mac from anywhere in your room.** A free, open-source app that turns your iPhone or Android phone into a trackpad, keyboard and media remote for your Mac, and now a live view of its screen. Local network only, end-to-end encrypted, no account. [Website](https://eeman1113.github.io/MacRemote/) · [Setup guide](https://github.com/Eeman1113/MacRemote#quick-start) · [Window](https://eeman1113.github.io/MacRemote/#window)
 
 ![MacRemote Window: the Mac's screen live on an iPhone](https://raw.githubusercontent.com/Eeman1113/MacRemote/main/docs/assets/window/window-hero.jpg)
 
