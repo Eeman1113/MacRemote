@@ -5,6 +5,11 @@ import UIKit
 struct TrackpadView: View {
     @Environment(RemoteClient.self) private var client
     @Binding var selection: Tabs
+    /// Show the Mac's live screen above a smaller trackpad (turned on when arriving from the Window tab).
+    @Binding var showsScreen: Bool
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var previewController = WindowViewerController()
+    @State private var isOnScreen = false
     @AppStorage(RemoteSettings.pointerSpeed) private var speed = RemoteSettings.defaultPointerSpeed
     @AppStorage(RemoteSettings.naturalScrolling) private var naturalScrolling = true
     @AppStorage(RemoteSettings.haptics) private var haptics = true
@@ -15,14 +20,35 @@ struct TrackpadView: View {
         Group {
             if client.isConnected {
                 VStack(spacing: 14) {
-                    ConnectionPill()
+                    HStack {
+                        ConnectionPill()
+                        if client.supportsWindow {
+                            Button(showsScreen ? "Hide Screen" : "Show Screen", systemImage: showsScreen ? "macwindow.badge.plus" : "macwindow") {
+                                showsScreen.toggle()
+                            }
+                            .labelStyle(.iconOnly)
+                            .font(.headline)
+                            .frame(width: 38, height: 38)
+                            .foregroundStyle(showsScreen ? .white : .primary)
+                            .glassEffect(showsScreen ? .regular.tint(.accentColor).interactive() : .regular.interactive(), in: .circle)
+                            .accessibilityLabel(showsScreen ? "Hide Mac screen" : "Show Mac screen")
+                        }
+                    }
+
+                    if showsScreen && client.supportsWindow {
+                        screenPreview
+                            .transition(.move(edge: .top).combined(with: .opacity))
+                    }
 
                     ZStack {
                         TrackpadSurface(speed: speed, naturalScrolling: naturalScrolling, haptics: haptics,
                                         swipeBetweenPages: swipeBetweenPages, isDragging: $isDragging) { client.send($0) }
                         hints
                             .allowsHitTesting(false)
+                            .opacity(showsScreen ? 0 : 1)
                     }
+                    // With the screen showing, the trackpad shrinks to leave the screen most of the room.
+                    .frame(maxHeight: showsScreen && client.supportsWindow ? 260 : .infinity)
                     .glassEffect(.regular.tint(isDragging ? Color.accentColor.opacity(0.25) : .clear), in: .rect(cornerRadius: 36))
                     .animation(.smooth, value: isDragging)
 
@@ -45,6 +71,51 @@ struct TrackpadView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .remoteBackground()
+        .animation(.smooth(duration: 0.3), value: showsScreen)
+        .onAppear {
+            isOnScreen = true
+            updatePreviewStreaming()
+        }
+        .onDisappear {
+            isOnScreen = false
+            updatePreviewStreaming()
+        }
+        .onChange(of: showsScreen) { updatePreviewStreaming() }
+        .onChange(of: scenePhase) { updatePreviewStreaming() }
+        .onChange(of: client.supportsWindow) { updatePreviewStreaming() }
+    }
+
+    /// The live screen streams only while this tab is visible with the preview on.
+    private func updatePreviewStreaming() {
+        let visible = isOnScreen && showsScreen && client.supportsWindow && scenePhase == .active
+        client.window.setViewerVisible(visible, viewer: "trackpad")
+    }
+
+    /// The Mac's live screen, pinch-to-zoom like Window, so you can watch the pointer as you move it.
+    private var screenPreview: some View {
+        let model = client.window
+        return ZStack {
+            WindowViewer(model: model, controller: previewController, mode: .view,
+                         isActive: isOnScreen && showsScreen,
+                         displaySize: model.currentDisplay.map { CGSize(width: $0.pointWidth, height: $0.pointHeight) },
+                         onZoomChange: { _ in }, onSingleTap: {}, sendCommand: { client.send($0) })
+                .opacity(model.hasFrame ? 1 : 0)
+            if !model.hasFrame {
+                switch model.phase {
+                case .failed(let error):
+                    Label(error.code == .permissionDenied ? "Allow Screen Recording on your Mac" : error.message,
+                          systemImage: "exclamationmark.triangle.fill")
+                        .font(.footnote)
+                        .multilineTextAlignment(.center)
+                        .padding()
+                default:
+                    ProgressView()
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .clipShape(.rect(cornerRadius: 24))
+        .glassEffect(.regular, in: .rect(cornerRadius: 24))
     }
 
     private var hints: some View {

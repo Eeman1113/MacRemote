@@ -16,6 +16,8 @@ struct RootView: View {
         return .media
     }()
     @State private var showsMacs = false
+    /// The Trackpad tab shows the live screen when you come to it from Window.
+    @State private var trackpadShowsScreen = false
 
     var body: some View {
         TabView(selection: $selection) {
@@ -23,7 +25,7 @@ struct RootView: View {
                 MediaView(selection: $selection)
             }
             Tab("Trackpad", systemImage: "hand.point.up.left.fill", value: .trackpad) {
-                TrackpadView(selection: $selection)
+                TrackpadView(selection: $selection, showsScreen: $trackpadShowsScreen)
             }
             Tab("Keyboard", systemImage: "keyboard.fill", value: .keyboard) {
                 KeyboardView(selection: $selection)
@@ -53,6 +55,9 @@ struct RootView: View {
         .sheet(isPresented: $showsMacs) {
             DevicesView()
                 .presentationDragIndicator(.visible)
+        }
+        .onChange(of: selection) { old, new in
+            if old == .window, new == .trackpad { trackpadShowsScreen = true }
         }
         .onChange(of: client.connectedHostID) { _, id in
             // Close the picker once a Mac connects from it.

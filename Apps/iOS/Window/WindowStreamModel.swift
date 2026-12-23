@@ -39,11 +39,18 @@ final class WindowStreamModel {
     /// The display currently shown (or about to be).
     var currentDisplay: WindowDisplay? { info?.display }
 
-    @ObservationIgnored weak var sink: WindowFrameSink?
+    /// The viewer currently showing frames. Attaching shows the latest frame immediately, so a viewer that
+    /// appears while the Mac screen is static isn't blank.
+    @ObservationIgnored weak var sink: WindowFrameSink? {
+        didSet { if let sink, sink !== oldValue, let lastImage { sink.display(lastImage) } }
+    }
+    @ObservationIgnored private var lastImage: CVPixelBuffer?
     @ObservationIgnored var send: ((WindowClientMessage) -> Void)?
     @ObservationIgnored var canSend: (() -> Bool)?
 
-    @ObservationIgnored private var isViewerVisible = false
+    /// Screens currently showing the stream (the Window tab, the Trackpad tab's preview).
+    @ObservationIgnored private var visibleViewers: Set<String> = []
+    private var isViewerVisible: Bool { !visibleViewers.isEmpty }
     @ObservationIgnored private var stopTask: Task<Void, Never>?
     @ObservationIgnored private var selectedDisplayID: UInt32?
     @ObservationIgnored private var reassembler = WindowVideoReassembler()
@@ -71,12 +78,12 @@ final class WindowStreamModel {
 
     // MARK: Viewer lifecycle
 
-    /// The Window tab became visible or hidden. Streams only while it's visible (with a short grace period so
-    /// a quick tab switch doesn't restart the stream).
-    func setViewerVisible(_ visible: Bool) {
-        isViewerVisible = visible
+    /// A screen showing the stream became visible or hidden. Streams while any is visible, with a short grace
+    /// period so a quick tab switch doesn't restart the stream.
+    func setViewerVisible(_ visible: Bool, viewer: String) {
+        if visible { visibleViewers.insert(viewer) } else { visibleViewers.remove(viewer) }
         stopTask?.cancel()
-        if visible {
+        if isViewerVisible {
             if !isPausedByUser { startIfPossible() }
         } else {
             stopTask = Task { [weak self] in
@@ -217,6 +224,7 @@ final class WindowStreamModel {
         // Every decoded frame is acknowledged: it drives backpressure and bitrate on the Mac.
         send?(.ack(WindowFrameAck(streamID: image.frame.streamID, sequence: image.frame.sequence,
                                   captureTime: image.frame.captureTime, decodeMilliseconds: image.decodeMilliseconds)))
+        lastImage = image.pixelBuffer
         sink?.display(image.pixelBuffer)
         decodedThisSecond += 1
         if !hasFrame { hasFrame = true }

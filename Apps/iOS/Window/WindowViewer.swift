@@ -28,6 +28,8 @@ struct WindowViewer: UIViewRepresentable {
     let model: WindowStreamModel
     let controller: WindowViewerController
     var mode: WindowInteractionMode
+    /// Whether this viewer is on screen; only the visible viewer receives frames.
+    var isActive = true
     /// Display size in points: the stream's aspect ratio and the pointer coordinate space.
     var displaySize: CGSize?
     let onZoomChange: (CGFloat) -> Void
@@ -36,8 +38,6 @@ struct WindowViewer: UIViewRepresentable {
 
     func makeUIView(context: Context) -> WindowScrollView {
         let view = WindowScrollView()
-        controller.view = view
-        model.sink = view
         update(view)
         return view
     }
@@ -51,8 +51,10 @@ struct WindowViewer: UIViewRepresentable {
     }
 
     private func update(_ view: WindowScrollView) {
-        controller.view = view
-        model.sink = view
+        if isActive {
+            controller.view = view
+            if model.sink !== view { model.sink = view }
+        }
         view.mode = mode
         view.displayID = model.currentDisplay?.id
         view.sourcePixelWidth = CGFloat(model.currentDisplay?.pixelWidth ?? 0)

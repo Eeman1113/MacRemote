@@ -22,6 +22,7 @@ struct WindowView: View {
     @State private var typed = ""
     @State private var isZoomed = false
     @State private var isDragging = false
+    @State private var isOnScreen = false
 
     private var model: WindowStreamModel { client.window }
 
@@ -46,17 +47,19 @@ struct WindowView: View {
         .statusBarHidden(isFullScreen)
         .persistentSystemOverlays(isFullScreen ? .hidden : .automatic)
         .onAppear {
-            model.setViewerVisible(scenePhase == .active)
+            isOnScreen = true
+            model.setViewerVisible(scenePhase == .active, viewer: "window")
             OrientationLock.allowLandscape(true)
         }
         .onDisappear {
-            model.setViewerVisible(false)
+            isOnScreen = false
+            model.setViewerVisible(false, viewer: "window")
             isTyping = false
             isFullScreen = false
             OrientationLock.allowLandscape(false)
         }
         .onChange(of: scenePhase) { _, phase in
-            model.setViewerVisible(phase == .active)
+            if isOnScreen { model.setViewerVisible(phase == .active, viewer: "window") }
         }
         .animation(.smooth(duration: 0.25), value: chromeVisible)
         .animation(.smooth(duration: 0.25), value: showsTrackpad)
@@ -67,7 +70,7 @@ struct WindowView: View {
 
     private var viewer: some View {
         ZStack {
-            WindowViewer(model: model, controller: controller, mode: mode,
+            WindowViewer(model: model, controller: controller, mode: mode, isActive: isOnScreen,
                          displaySize: model.currentDisplay.map { CGSize(width: $0.pointWidth, height: $0.pointHeight) },
                          onZoomChange: { zoom in
                              let zoomed = zoom > 1.01
