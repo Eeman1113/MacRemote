@@ -38,5 +38,5 @@ Tagline: "Remotely control your Mac from anywhere in your room."
 ## Source
 
 - [GitHub repository](https://github.com/Eeman1113/MacRemote): Source code, README with full setup and troubleshooting.
-- [iPhone install with Xcode](https://github.com/Eeman1113/MacRemote#part-b--put-the-app-on-your-iphone): README Part B.
+- [iPhone install with Xcode](https://github.com/Eeman1113/MacRemote#part-b-put-the-app-on-your-iphone): README Part B.
 - [Releases](https://github.com/Eeman1113/MacRemote/releases): All versions and changelogs.

@@ -24,7 +24,7 @@ public final class SecureConnection {
     private var decoder = FrameDecoder()
     private var cipher: SessionCipher?
     private var isClosed = false
-    /// Bytes handed to the socket that the network stack hasn't taken yet — the sender's backpressure signal.
+    /// Bytes handed to the socket that the network stack hasn't taken yet: the sender's backpressure signal.
     public private(set) var unsentBytes = 0
     private static let log = Logger(subsystem: "MacRemoteKit", category: "SecureConnection")
 

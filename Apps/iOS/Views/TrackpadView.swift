@@ -208,7 +208,7 @@ struct TrackpadSurface: UIViewRepresentable {
 /// The gesture engine.
 ///
 /// One- and two-finger gestures (pointer, click, right-click, scroll, drag) run on UIKit recognizers. Everything
-/// else — pinch, three/four-finger swipes and taps, four-finger spread and force click — is computed from raw
+/// else (pinch, three/four-finger swipes and taps, four-finger spread and force click) is computed from raw
 /// touches, which the view always sees because no recognizer cancels touches in the view.
 final class TrackpadUIView: UIView, UIGestureRecognizerDelegate {
     var speed = RemoteSettings.defaultPointerSpeed

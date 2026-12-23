@@ -108,7 +108,7 @@ public struct WindowStreamInfo: Codable, Equatable, Sendable {
     public var height: Int
     public var framesPerSecond: Int
     public var bitrate: Int
-    /// "overview" or "detail" — see `AdaptiveStreamController`.
+    /// "overview" or "detail" (see `AdaptiveStreamController`).
     public var mode: String
 
     public init(streamID: UInt32, display: WindowDisplay, width: Int, height: Int, framesPerSecond: Int, bitrate: Int, mode: String) {

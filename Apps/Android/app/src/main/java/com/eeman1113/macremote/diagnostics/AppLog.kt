@@ -86,7 +86,7 @@ object AppLog {
         // Make sure queued lines are on disk first.
         runCatching { writer.submit {}.get() }
         val report = StringBuilder()
-        report.appendLine("MacRemote for Android — diagnostic log")
+        report.appendLine("MacRemote for Android: diagnostic log")
         report.appendLine("Generated: ${Date()}")
         report.appendLine("App: ${versionName()}")
         report.appendLine("Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")

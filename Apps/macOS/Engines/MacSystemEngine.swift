@@ -1,7 +1,7 @@
 import AppKit
 import MacRemoteKit
 
-/// Lock, sleep, display sleep and brightness. Only fixed actions — nothing here takes a command string from the phone.
+/// Lock, sleep, display sleep and brightness. Only fixed actions: nothing here takes a command string from the phone.
 @MainActor
 final class MacSystemEngine: SystemEngine {
     func lockScreen() throws(RemoteError) {

@@ -15,7 +15,7 @@ Turn your **iPhone** or **Android** phone into a **trackpad with MacBook gesture
 &nbsp;
 <a href="https://github.com/Eeman1113/MacRemote/releases/latest/download/MacRemote.apk"><img src="https://img.shields.io/badge/Download_Android_APK-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Download MacRemote for Android (APK)" height="36" /></a>
 &nbsp;
-<a href="#part-b--put-the-app-on-your-iphone"><img src="https://img.shields.io/badge/Install_on_iPhone-1f1f1f?style=for-the-badge&logo=apple&logoColor=white" alt="Install MacRemote on iPhone" height="36" /></a>
+<a href="#part-b-put-the-app-on-your-iphone"><img src="https://img.shields.io/badge/Install_on_iPhone-1f1f1f?style=for-the-badge&logo=apple&logoColor=white" alt="Install MacRemote on iPhone" height="36" /></a>
 
 <br />
 
@@ -23,11 +23,11 @@ Turn your **iPhone** or **Android** phone into a **trackpad with MacBook gesture
 [![Downloads](https://img.shields.io/github/downloads/Eeman1113/MacRemote/total?style=flat-square&color=0A84FF)](https://github.com/Eeman1113/MacRemote/releases)
 [![Stars](https://img.shields.io/github/stars/Eeman1113/MacRemote?style=flat-square&color=0A84FF)](https://github.com/Eeman1113/MacRemote/stargazers)
 [![macOS 15+](https://img.shields.io/badge/macOS-15%2B_Intel_%26_Apple_Silicon-1f1f1f?style=flat-square&logo=apple)](#what-you-need)
-[![iOS 26.1+](https://img.shields.io/badge/iOS-26.1%2B-1f1f1f?style=flat-square&logo=apple)](#part-b--put-the-app-on-your-iphone)
+[![iOS 26.1+](https://img.shields.io/badge/iOS-26.1%2B-1f1f1f?style=flat-square&logo=apple)](#part-b-put-the-app-on-your-iphone)
 [![Android 8+](https://img.shields.io/badge/Android-8%2B-1f1f1f?style=flat-square&logo=android)](#android)
 [![MIT License](https://img.shields.io/badge/license-MIT-1f1f1f?style=flat-square)](LICENSE)
 
-[Website](https://eeman1113.github.io/MacRemote/) · [Download](https://github.com/Eeman1113/MacRemote/releases/latest) · [Setup guide](#part-a--set-up-the-mac) · [Gestures](#trackpad-gestures) · [FAQ](#faq) · [Discussions](https://github.com/Eeman1113/MacRemote/discussions)
+[Website](https://eeman1113.github.io/MacRemote/) · [Download](https://github.com/Eeman1113/MacRemote/releases/latest) · [Setup guide](#part-a-set-up-the-mac) · [Gestures](#trackpad-gestures) · [FAQ](#faq) · [Discussions](https://github.com/Eeman1113/MacRemote/discussions)
 
 <br />
 
@@ -51,8 +51,8 @@ Lying in bed with a movie on your MacBook? Laptop plugged into the TV across the
 - 💻 **Any Mac on macOS 15 Sequoia or newer**, Intel or Apple Silicon, with Liquid Glass on macOS 26.
 
 ## Quick start
-1. **Mac:** download [`MacRemoteHost.dmg`](https://github.com/Eeman1113/MacRemote/releases/latest/download/MacRemoteHost.dmg), drag it to Applications, right-click › **Open**, and allow **Accessibility** ([details](#part-a--set-up-the-mac)).
-2. **Phone:** on **Android**, install [`MacRemote.apk`](https://github.com/Eeman1113/MacRemote/releases/latest/download/MacRemote.apk) ([details](#android)). On **iPhone**, build it free with Xcode ([details](#part-b--put-the-app-on-your-iphone)) or sideload [`MacRemote.ipa`](https://github.com/Eeman1113/MacRemote/releases/latest/download/MacRemote.ipa).
+1. **Mac:** download [`MacRemoteHost.dmg`](https://github.com/Eeman1113/MacRemote/releases/latest/download/MacRemoteHost.dmg), drag it to Applications, right-click › **Open**, and allow **Accessibility** ([details](#part-a-set-up-the-mac)).
+2. **Phone:** on **Android**, install [`MacRemote.apk`](https://github.com/Eeman1113/MacRemote/releases/latest/download/MacRemote.apk) ([details](#android)). On **iPhone**, build it free with Xcode ([details](#part-b-put-the-app-on-your-iphone)) or sideload [`MacRemote.ipa`](https://github.com/Eeman1113/MacRemote/releases/latest/download/MacRemote.ipa).
 3. **Pair:** open the app, tap your Mac, and check the 6-digit code matches on both screens. That's it. From then on it connects automatically.
 
 ## Screenshots
@@ -87,7 +87,7 @@ There are two apps: **MacRemote Host** runs on the Mac, and **MacRemote** runs o
 
 ---
 
-## Part A — Set up the Mac
+## Part A: Set up the Mac
 
 ### A1. Install MacRemote Host
 1. Go to [Releases](https://github.com/Eeman1113/MacRemote/releases) and download the newest `MacRemoteHost-x.y.z.dmg`. It runs on both Intel and Apple Silicon Macs. There's also an Intel-only `MacRemoteHost-x.y.z-Intel.dmg` if you prefer a smaller download for an Intel Mac.
@@ -116,7 +116,7 @@ Play/pause/next work in any app without this. These steps add the **title, artwo
 
 ---
 
-## Part B — Put the app on your iPhone
+## Part B: Put the app on your iPhone
 Apple doesn't let anyone install an iPhone app outside the App Store without signing it, so you build it with your own free Apple ID. It takes about 10 minutes the first time.
 
 ### B1. Get the code and open it in Xcode
@@ -152,7 +152,7 @@ Apple doesn't let anyone install an iPhone app outside the App Store without sig
 
 > **Without Xcode:** each release also has an unsigned `MacRemote-x.y.z.ipa`. Install it with [Sideloadly](https://sideloadly.io) or [AltStore](https://altstore.io), which sign it with your own Apple ID. The same 7-day limit applies; reinstall to renew it.
 
-## Part C — Pair the iPhone with the Mac (one time)
+## Part C: Pair the iPhone with the Mac (one time)
 1. Make sure MacRemote Host is running (the remote icon is in the menu bar) and both devices are on the same Wi-Fi.
 2. On the iPhone, open MacRemote and tap the **Macs** tab. Your Mac appears under **Nearby**.
 3. Tap your Mac's name. A **6-digit code** appears on the iPhone, and a **Pair** window with the same code pops up on the Mac.

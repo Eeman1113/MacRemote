@@ -257,9 +257,9 @@ private fun TrackInfo(track: NowPlaying?) {
             )
         }
         val subtitle = if (track != null) {
-            listOfNotNull(track.artist, track.album).filter { it.isNotEmpty() }.joinToString(" — ").ifEmpty { track.appName }
+            listOfNotNull(track.artist, track.album).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { track.appName }
         } else {
-            "Media keys work with any app — Music, Spotify, browsers, VLC."
+            "Media keys work with any app: Music, Spotify, browsers, VLC."
         }
         Text(
             subtitle,

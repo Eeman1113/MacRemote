@@ -63,8 +63,8 @@ final class WindowStreamCoordinator {
 
     var isActive: Bool { state != .idle }
 
-    /// Monotonic host clock (time since boot) in seconds / microseconds. Read directly — no subtraction that
-    /// could underflow — and echoed back by the phone in acks to measure latency.
+    /// Monotonic host clock (time since boot) in seconds / microseconds. Read directly (no subtraction that
+    /// could underflow) and echoed back by the phone in acks to measure latency.
     private static var now: TimeInterval { Double(clock_gettime_nsec_np(CLOCK_UPTIME_RAW)) / 1e9 }
     private static var nowMicros: UInt64 { clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1000 }
 

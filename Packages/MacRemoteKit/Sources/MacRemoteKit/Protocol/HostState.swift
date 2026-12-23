@@ -56,9 +56,9 @@ public struct NowPlaying: Codable, Equatable, Sendable {
 
 /// macOS permissions the host needs for each feature group.
 public struct HostPermissions: Codable, Equatable, Sendable {
-    /// Accessibility / "post events" access — required for media keys, pointer and keyboard.
+    /// Accessibility / "post events" access: required for media keys, pointer and keyboard.
     public var canPostEvents: Bool
-    /// Screen Recording access — required for Window. Optional for older hosts.
+    /// Screen Recording access: required for Window. Optional for older hosts.
     public var canCaptureScreen: Bool?
 
     public init(canPostEvents: Bool, canCaptureScreen: Bool? = nil) {

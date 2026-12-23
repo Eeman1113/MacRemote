@@ -253,7 +253,7 @@ private fun HostRow(host: HostEntry, onForget: (() -> Unit)?) {
     val status = when (host.availability) {
         Availability.CONNECTED -> "Connected"
         Availability.CONNECTING -> "Connecting…"
-        Availability.AVAILABLE -> if (host.isTrusted) "Available" else "New — tap to pair"
+        Availability.AVAILABLE -> if (host.isTrusted) "Available" else "New, tap to pair"
         Availability.OFFLINE -> "Not nearby"
     }
 

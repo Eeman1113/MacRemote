@@ -115,7 +115,7 @@ private struct HostRow: View {
         switch host.availability {
         case .connected: "Connected"
         case .connecting: "Connecting…"
-        case .available: host.isTrusted ? "Available" : "New — tap to pair"
+        case .available: host.isTrusted ? "Available" : "New, tap to pair"
         case .offline: "Not nearby"
         }
     }

@@ -354,13 +354,13 @@ private struct StatsPanel: View {
     var body: some View {
         let stats = model.hostStats
         Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 3) {
-            row("Resolution", stats.map { "\($0.width)×\($0.height)" } ?? "—")
-            row("Mode", model.info?.mode.capitalized ?? "—")
-            row("Capture / Encode", stats.map { "\(Int($0.captureFPS)) / \(Int($0.encodeFPS)) fps" } ?? "—")
+            row("Resolution", stats.map { "\($0.width)×\($0.height)" } ?? "-")
+            row("Mode", model.info?.mode.capitalized ?? "-")
+            row("Capture / Encode", stats.map { "\(Int($0.captureFPS)) / \(Int($0.encodeFPS)) fps" } ?? "-")
             row("Decode", "\(Int(model.decodeFPS)) fps")
-            row("Bitrate", stats.map { Self.rate($0.bitrate) } ?? "—")
-            row("Bandwidth", stats.map { Self.rate($0.estimatedBandwidth) } ?? "—")
-            row("Latency", stats.map { "\(Int($0.latencyMilliseconds)) ms" } ?? "—")
+            row("Bitrate", stats.map { Self.rate($0.bitrate) } ?? "-")
+            row("Bandwidth", stats.map { Self.rate($0.estimatedBandwidth) } ?? "-")
+            row("Latency", stats.map { "\(Int($0.latencyMilliseconds)) ms" } ?? "-")
             row("Skipped / Dropped", "\(stats?.skippedFrames ?? 0) / \(model.droppedFrames)")
         }
         .font(.caption2.monospacedDigit())

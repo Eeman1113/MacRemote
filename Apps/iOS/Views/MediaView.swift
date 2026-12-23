@@ -146,9 +146,9 @@ private struct TrackInfo: View {
                 .minimumScaleFactor(0.85)
             Group {
                 if let track {
-                    Text([track.artist, track.album].compactMap(\.self).joined(separator: " — ").nilIfEmpty ?? track.appName)
+                    Text([track.artist, track.album].compactMap(\.self).joined(separator: " · ").nilIfEmpty ?? track.appName)
                 } else {
-                    Text("Media keys work with any app — Music, Spotify, browsers, VLC.")
+                    Text("Media keys work with any app: Music, Spotify, browsers, VLC.")
                 }
             }
             .font(.body)
