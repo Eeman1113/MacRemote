@@ -47,8 +47,8 @@ struct TrackpadView: View {
                             .allowsHitTesting(false)
                             .opacity(showsScreen ? 0 : 1)
                     }
-                    // With the screen showing, the trackpad shrinks to leave the screen most of the room.
-                    .frame(maxHeight: showsScreen && client.supportsWindow ? 260 : .infinity)
+                    // With the screen showing, the trackpad takes whatever room the screen leaves.
+                    .frame(maxHeight: .infinity)
                     .glassEffect(.regular.tint(isDragging ? Color.accentColor.opacity(0.25) : .clear), in: .rect(cornerRadius: 36))
                     .animation(.smooth, value: isDragging)
 
@@ -113,9 +113,12 @@ struct TrackpadView: View {
                 }
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .clipShape(.rect(cornerRadius: 24))
-        .glassEffect(.regular, in: .rect(cornerRadius: 24))
+        .frame(maxWidth: .infinity)
+        // The card takes the display's exact shape, so the screen fills it edge to edge with no bars.
+        .aspectRatio(model.currentDisplay.map { CGFloat($0.pointWidth) / CGFloat(max($0.pointHeight, 1)) } ?? 16.0 / 10.0,
+                     contentMode: .fit)
+        .clipShape(.rect(cornerRadius: 20))
+        .glassEffect(.regular, in: .rect(cornerRadius: 20))
     }
 
     private var hints: some View {
