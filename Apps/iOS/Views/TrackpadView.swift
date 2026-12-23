@@ -43,9 +43,8 @@ struct TrackpadView: View {
                     ZStack {
                         TrackpadSurface(speed: speed, naturalScrolling: naturalScrolling, haptics: haptics,
                                         swipeBetweenPages: swipeBetweenPages, isDragging: $isDragging) { client.send($0) }
-                        hints
+                        hints(compact: showsScreen && client.supportsWindow)
                             .allowsHitTesting(false)
-                            .opacity(showsScreen ? 0 : 1)
                     }
                     // With the screen showing, the trackpad takes whatever room the screen leaves.
                     .frame(maxHeight: .infinity)
@@ -124,22 +123,26 @@ struct TrackpadView: View {
         .glassEffect(.regular, in: .rect(cornerRadius: 20))
     }
 
-    private var hints: some View {
-        VStack(spacing: 18) {
+    /// Gesture hints. With the screen preview showing, a smaller version fits the shorter trackpad.
+    private func hints(compact: Bool) -> some View {
+        VStack(spacing: compact ? 8 : 18) {
             Image(systemName: isDragging ? "hand.draw.fill" : "hand.point.up.left.fill")
-                .font(.system(size: 40))
+                .font(.system(size: compact ? 22 : 40))
                 .symbolEffect(.bounce, value: isDragging)
                 .foregroundStyle(.tertiary)
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: compact ? 4 : 8) {
                 hint("hand.tap", "Tap to click · Two fingers to right-click")
                 hint("arrow.up.and.down.and.arrow.left.and.right", "Two fingers to scroll · Pinch to zoom")
                 hint("rectangle.3.group", "Three fingers: swipe for Mission Control & Spaces")
                 hint("text.magnifyingglass", "Three-finger tap to look up")
                 hint("hand.draw", "Touch and hold, then move to drag")
             }
-            .font(.footnote)
+            .font(compact ? .caption2 : .footnote)
             .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
         }
+        .padding(.horizontal, 12)
         .opacity(isDragging ? 0.4 : 1)
     }
 
