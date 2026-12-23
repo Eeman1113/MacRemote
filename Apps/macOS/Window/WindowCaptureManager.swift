@@ -34,8 +34,13 @@ nonisolated final class WindowCaptureManager: NSObject, SCStreamOutput, SCStream
         case displayUnavailable
     }
 
-    /// Called on the capture queue for every new frame.
-    var onFrame: (@Sendable (CapturedFrame) -> Void)?
+    /// Called on the capture queue for every new frame. Lock-protected: it's set on main while the capture
+    /// queue may be reading it (#12).
+    var onFrame: (@Sendable (CapturedFrame) -> Void)? {
+        get { frameHandler.withLock { $0 } }
+        set { frameHandler.withLock { $0 = newValue } }
+    }
+    private let frameHandler = OSAllocatedUnfairLock<(@Sendable (CapturedFrame) -> Void)?>(initialState: nil)
     /// Called on the main queue when the stream stops by itself (permission revoked, display gone…).
     var onStop: (@MainActor (Error) -> Void)?
 

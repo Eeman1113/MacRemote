@@ -41,6 +41,10 @@ final class WindowStreamCoordinator {
     private var refinements = 0
     private var tickTask: Task<Void, Never>?
     private var reconfiguring = false
+    /// The phone's latest zoom, kept so it applies even if it arrives before the stream exists (#4).
+    private var viewport: WindowViewport?
+    /// Bumped by every start/stop, so a resize that was awaiting the capture can tell it's stale (#11).
+    private var generation = 0
     /// Lifecycle operations (start, stop, switch, sleep, wake) run one at a time, in order.
     private var lifecycle: Task<Void, Never>?
 
@@ -73,19 +77,25 @@ final class WindowStreamCoordinator {
                 send(.windowEvent(.error(WindowError(.unsupportedVersion, "Update MacRemote on your phone and Mac to use Window."))))
                 return
             }
-            self.request = request
-            serially { await $0.start(displayID: request.displayID) }
+            // Each start carries its own request, so stop → start in quick succession can't lose it (#9).
+            serially { await $0.start(request: request, displayID: request.displayID) }
         case .stop:
             serially { await $0.stop(reason: .requested) }
         case .selectDisplay(let id):
-            guard isActive else { return }
-            serially { await $0.start(displayID: id) }
+            serially { coordinator in
+                guard var request = coordinator.request else { return }
+                request.displayID = id
+                await coordinator.start(request: request, displayID: id)
+            }
         case .viewport(let viewport):
             guard viewport.zoom.isFinite, viewport.zoom > 0 else { return }
+            self.viewport = viewport
             controller?.setViewport(zoom: viewport.zoom, viewerLongEdgePixels: viewport.viewerLongEdgePixels)
-            Task { await applyTargetIfNeeded() }
+            serially { await $0.applyTargetIfNeeded() }
         case .requestKeyframe(let id):
             guard id == streamID else { return }
+            // The phone discarded everything before the keyframe; those frames will never be acked (#3).
+            controller?.resetInFlight()
             forceKeyframe = true
             // A static screen produces no new frames, so re-encode the last one as a keyframe now.
             reencodeLastFrame()
@@ -99,20 +109,24 @@ final class WindowStreamCoordinator {
     // MARK: Lifecycle
 
     /// Queues a lifecycle operation behind any that are still running.
+    ///
+    /// The task holds the coordinator strongly until the operation finishes: a stop queued as the session
+    /// closes must still run, or capture would outlive the phone that asked for it.
     func serially(_ operation: @escaping @MainActor (WindowStreamCoordinator) async -> Void) {
         let previous = lifecycle
-        lifecycle = Task { [weak self] in
+        lifecycle = Task {
             await previous?.value
-            guard let self else { return }
             await operation(self)
         }
     }
 
-    private func start(displayID requested: UInt32?) async {
-        guard let request else { return }
+    private func start(request: WindowStartRequest, displayID requested: UInt32?) async {
+        self.request = request
+        generation += 1
         guard ScreenCapturePermission.isGranted else {
+            // The menu bar card and Settings explain how to allow it; don't open System Settings on every retry (#8).
+            await stop(reason: .error, notify: false)
             fail(WindowError(.permissionDenied, "Allow MacRemote Host in System Settings › Privacy & Security › Screen & System Audio Recording, then try again."))
-            ScreenCapturePermission.request()
             return
         }
         setState(.starting)
@@ -120,6 +134,7 @@ final class WindowStreamCoordinator {
             let displays = try await WindowCaptureManager.displays()
             send(.windowEvent(.displays(displays)))
             guard let chosen = displays.first(where: { $0.id == requested }) ?? displays.first(where: \.isMain) ?? displays.first else {
+                await stop(reason: .error, notify: false)
                 return fail(WindowError(.displayUnavailable, "No display is available to show."))
             }
             display = chosen
@@ -130,8 +145,10 @@ final class WindowStreamCoordinator {
             } else {
                 controller?.update(limits: limits)
             }
+            if let viewport { controller?.setViewport(zoom: viewport.zoom, viewerLongEdgePixels: viewport.viewerLongEdgePixels) }
             let target = controller!.target()
             try makeEncoder(for: target)
+            lastFrame = nil
             capture.onFrame = { [weak self] frame in
                 DispatchQueue.main.async { self?.captured(frame) }
             }
@@ -142,19 +159,28 @@ final class WindowStreamCoordinator {
             setState(.streaming)
             announce(target)
             startTicking()
-        } catch WindowCaptureManager.CaptureError.permissionDenied {
-            fail(WindowError(.permissionDenied, "Allow MacRemote Host in System Settings › Privacy & Security › Screen & System Audio Recording, then try again."))
-        } catch WindowCaptureManager.CaptureError.displayUnavailable {
-            fail(WindowError(.displayUnavailable, "That display is no longer connected."))
+            // A static screen may have delivered its only frame while we were still starting (#6): send it now.
+            forceKeyframe = true
+            reencodeLastFrame()
         } catch {
-            Self.log.error("Start failed: \(error.localizedDescription, privacy: .public)")
-            fail(WindowError(.captureFailed, "Couldn’t start screen capture: \(error.localizedDescription)"))
+            // Never leave a half-started (or previous) capture running behind an "idle" state (#2).
+            await stop(reason: .error, notify: false)
+            switch error {
+            case WindowCaptureManager.CaptureError.permissionDenied:
+                fail(WindowError(.permissionDenied, "Allow MacRemote Host in System Settings › Privacy & Security › Screen & System Audio Recording, then try again."))
+            case WindowCaptureManager.CaptureError.displayUnavailable:
+                fail(WindowError(.displayUnavailable, "That display is no longer connected."))
+            default:
+                Self.log.error("Start failed: \(error.localizedDescription, privacy: .public)")
+                fail(WindowError(.captureFailed, "Couldn’t start screen capture: \(error.localizedDescription)"))
+            }
         }
     }
 
     /// Stops capture and encoding and releases everything. Safe to call repeatedly.
     func stop(reason: WindowStopReason, notify: Bool = true) async {
         guard state != .idle || capture.isRunning || encoder != nil else { return }
+        generation += 1
         tickTask?.cancel()
         tickTask = nil
         capture.onFrame = nil
@@ -164,7 +190,7 @@ final class WindowStreamCoordinator {
         lastFrame = nil
         applied = nil
         controller?.resetInFlight()
-        if reason != .macAsleep { request = nil }
+        if reason != .macAsleep && reason != .error { request = nil }
         setState(reason == .macAsleep ? .paused("Mac is asleep") : .idle)
         if notify { send(.windowEvent(reason == .macAsleep ? .paused("Your Mac is asleep.") : .stopped(reason))) }
     }
@@ -176,8 +202,8 @@ final class WindowStreamCoordinator {
     }
 
     func resumeAfterWake() async {
-        guard case .paused = state, request != nil else { return }
-        await start(displayID: display?.id)
+        guard case .paused = state, let request else { return }
+        await start(request: request, displayID: display?.id)
     }
 
     /// Displays were added, removed or changed resolution.
@@ -185,13 +211,13 @@ final class WindowStreamCoordinator {
         guard state == .streaming || state == .starting else { return }
         guard let displays = try? await WindowCaptureManager.displays() else { return }
         send(.windowEvent(.displays(displays)))
-        guard let current = display else { return }
+        guard let current = display, let request else { return }
         if let updated = displays.first(where: { $0.id == current.id }) {
-            if updated != current { await start(displayID: updated.id) }
+            if updated != current { await start(request: request, displayID: updated.id) }
         } else {
             // The streamed display is gone; fall back to the main display without dropping the session.
             send(.windowEvent(.paused("\(current.name) was disconnected. Switching displays…")))
-            await start(displayID: nil)
+            await start(request: request, displayID: nil)
         }
     }
 
@@ -231,11 +257,16 @@ final class WindowStreamCoordinator {
         let encoder = try WindowVideoEncoder(settings: .init(width: target.width, height: target.height,
                                                              framesPerSecond: target.framesPerSecond, bitrate: target.bitrate),
                                              streamID: streamID)
+        let id = streamID
         encoder.onFrame = { [weak self] frame in
             DispatchQueue.main.async { self?.encoded(frame) }
         }
         encoder.onError = { [weak self] status in
-            DispatchQueue.main.async { self?.encoderFailed(status) }
+            DispatchQueue.main.async { self?.encoderFailed(status, streamID: id) }
+        }
+        encoder.onDroppedFrame = { [weak self] wasKeyframe in
+            // A dropped keyframe must be retried, or a fresh decoder never gets a picture (#15).
+            DispatchQueue.main.async { if wasKeyframe, self?.streamID == id { self?.forceKeyframe = true } }
         }
         self.encoder = encoder
         controller?.resetInFlight()
@@ -244,11 +275,13 @@ final class WindowStreamCoordinator {
     }
 
     private func captured(_ frame: WindowCaptureManager.CapturedFrame) {
-        guard state == .streaming, let encoder, var controller else { return }
-        capturedCount += 1
+        // Keep frames that arrive while starting: on a static screen that may be the only one (#6).
+        guard state == .streaming || state == .starting, let encoder, var controller else { return }
         lastFrame = frame
         lastFrameAt = Self.now
         refinements = 0
+        guard state == .streaming else { return }
+        capturedCount += 1
         // Frames still being reconfigured to the old size are skipped.
         guard CVPixelBufferGetWidth(frame.pixelBuffer) == encoder.width, CVPixelBufferGetHeight(frame.pixelBuffer) == encoder.height else { return }
         guard controller.canSendFrame(socketBacklog: socketBacklog()) || forceKeyframe else {
@@ -269,7 +302,8 @@ final class WindowStreamCoordinator {
 
     private func reencodeLastFrame() {
         guard state == .streaming, let encoder, let frame = lastFrame,
-              CVPixelBufferGetWidth(frame.pixelBuffer) == encoder.width else { return }
+              CVPixelBufferGetWidth(frame.pixelBuffer) == encoder.width,
+              CVPixelBufferGetHeight(frame.pixelBuffer) == encoder.height else { return }
         let time = CMTimeAdd(frame.presentationTime, CMTime(value: Int64(refinements + 1), timescale: 1000))
         encode(WindowCaptureManager.CapturedFrame(pixelBuffer: frame.pixelBuffer, presentationTime: time), with: encoder)
     }
@@ -287,15 +321,18 @@ final class WindowStreamCoordinator {
         }
     }
 
-    private func encoderFailed(_ status: OSStatus) {
-        guard state == .streaming, let applied else { return }
+    private func encoderFailed(_ status: OSStatus, streamID failedID: UInt32) {
+        // Errors reported late by an encoder we've already replaced are not about the current one (#15).
+        guard state == .streaming, failedID == streamID, let applied else { return }
         Self.log.error("Encoder error \(status); restarting encoder")
         do {
             try makeEncoder(for: applied)
             announce(applied)
         } catch {
-            fail(WindowError(.encoderFailed, "The video encoder stopped working (\(status))."))
-            serially { await $0.stop(reason: .error, notify: false) }
+            serially { coordinator in
+                await coordinator.stop(reason: .error, notify: false)
+                coordinator.fail(WindowError(.encoderFailed, "The video encoder stopped working (\(status))."))
+            }
         }
     }
 
@@ -306,7 +343,9 @@ final class WindowStreamCoordinator {
         tickTask = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
-                await self?.tick()
+                // End the loop once the coordinator is gone instead of waking forever (#1).
+                guard let self else { return }
+                await self.tick()
             }
         }
     }
@@ -314,7 +353,8 @@ final class WindowStreamCoordinator {
     private func tick() async {
         guard state == .streaming, controller != nil else { return }
         controller!.evaluate(now: Self.now)
-        await applyTargetIfNeeded()
+        // Resizes go through the lifecycle queue so they can't interleave with start/stop (#11).
+        serially { await $0.applyTargetIfNeeded() }
         refineIfIdle()
         sendStats()
     }
@@ -327,7 +367,7 @@ final class WindowStreamCoordinator {
         reencodeLastFrame()
     }
 
-    private func applyTargetIfNeeded() async {
+    fileprivate func applyTargetIfNeeded() async {
         guard state == .streaming, !reconfiguring, let controller, let applied, let encoder else { return }
         let target = controller.target()
         guard target != applied else { return }
@@ -337,9 +377,12 @@ final class WindowStreamCoordinator {
             guard Self.now - lastReconfigure >= 1.5 else { return }
             reconfiguring = true
             defer { reconfiguring = false }
+            let started = generation
             do {
                 try makeEncoder(for: target)
                 try await capture.update(width: target.width, height: target.height, framesPerSecond: target.framesPerSecond)
+                // A start or stop happened while we waited; its configuration wins.
+                guard started == generation else { return }
                 self.applied = target
                 lastReconfigure = Self.now
                 announce(target)

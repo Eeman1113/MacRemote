@@ -172,6 +172,8 @@ public struct WindowError: Codable, Equatable, Sendable, Error {
 /// Why a stream stopped.
 public enum WindowStopReason: String, Codable, Sendable {
     case requested
+    /// The Mac user pressed Stop in the menu bar. The phone shouldn't restart on its own.
+    case stoppedOnMac
     case macAsleep
     case error
     case hostQuit

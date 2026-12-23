@@ -26,6 +26,7 @@ struct WindowProtocolTests {
                                                   latencyMilliseconds: 41, skippedFrames: 2, width: 1920, height: 1246, framesPerSecond: 30))),
             .windowEvent(.paused("Mac is asleep")),
             .windowEvent(.stopped(.requested)),
+            .windowEvent(.stopped(.stoppedOnMac)),
             .windowEvent(.error(WindowError(.permissionDenied, "Allow Screen Recording"))),
         ]
         for message in messages {
@@ -214,6 +215,30 @@ struct AdaptiveStreamTests {
 
         now = Self.run(&controller, from: now, seconds: 20, latency: 40)
         #expect(controller.target().bitrate == healthy, "Sustained calm recovers fully")
+    }
+
+    @Test("Frames that are never acked stop blocking after a short time")
+    func staleInFlight() {
+        var controller = AdaptiveStreamController(limits: Self.retina, now: 0)
+        for sequence in 0..<UInt32(AdaptiveStreamController.maxFramesInFlight) {
+            controller.recordSent(sequence: sequence, bytes: 10_000, now: 0)
+        }
+        #expect(!controller.canSendFrame(socketBacklog: 0))
+        controller.evaluate(now: 2)
+        #expect(controller.canSendFrame(socketBacklog: 0), "Lost acks (e.g. frames dropped awaiting a keyframe) can't freeze the stream")
+    }
+
+    @Test("Zoom near the detail threshold doesn't flip modes")
+    func zoomHysteresis() {
+        var controller = AdaptiveStreamController(limits: Self.retina, now: 0)
+        controller.setViewport(zoom: 1.65, viewerLongEdgePixels: 1179)
+        #expect(controller.mode == .detail)
+        controller.setViewport(zoom: 1.5, viewerLongEdgePixels: 1179)
+        #expect(controller.mode == .detail, "Still above the exit threshold")
+        controller.setViewport(zoom: 1.3, viewerLongEdgePixels: 1179)
+        #expect(controller.mode == .overview)
+        controller.setViewport(zoom: 1.55, viewerLongEdgePixels: 1179)
+        #expect(controller.mode == .overview, "Below the entry threshold")
     }
 
     @Test("Backpressure caps frames in flight")

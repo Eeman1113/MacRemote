@@ -50,6 +50,7 @@ public struct AdaptiveStreamController: Sendable {
     public static let maxBitrate = 40_000_000
     static let resolutionLadder: [Double] = [1.0, 0.8, 0.64, 0.5, 0.4]
     static let detailZoom = 1.6
+    static let detailExitZoom = 1.4
     static let overviewSteps: [Double] = [1280, 1600, 1920]
     static let maxFramesInFlight = 4
     /// Hardware H.264 encoders handle up to 4096 px on the long edge.
@@ -94,7 +95,9 @@ public struct AdaptiveStreamController: Sendable {
 
     public mutating func setViewport(zoom: Double, viewerLongEdgePixels: Int) {
         viewerLongEdge = max(320, min(viewerLongEdgePixels, 8192))
-        mode = zoom >= Self.detailZoom ? .detail : .overview
+        // Hysteresis: enter detail at 1.6×, leave it below 1.4×, so a pinch held near the threshold doesn't flip
+        // the resolution (and restart the encoder) back and forth.
+        mode = mode == .detail ? (zoom >= Self.detailExitZoom ? .detail : .overview) : (zoom >= Self.detailZoom ? .detail : .overview)
     }
 
     /// Backpressure gate: should the next captured frame be encoded and sent?
@@ -146,6 +149,8 @@ public struct AdaptiveStreamController: Sendable {
     public mutating func evaluate(now: TimeInterval) -> Target {
         let elapsed = max(0.25, now - (lastEvaluation ?? now - 1))
         lastEvaluation = now
+        // Frames the phone never acked (dropped while waiting for a keyframe) must not block sending forever.
+        inFlight = inFlight.filter { now - $0.value.sentAt <= 1.5 }
         defer {
             windowAckedBytes = 0
             windowLatencies.removeAll(keepingCapacity: true)

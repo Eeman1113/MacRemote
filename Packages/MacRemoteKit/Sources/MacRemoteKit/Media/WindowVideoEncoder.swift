@@ -41,6 +41,8 @@ public final class WindowVideoEncoder: @unchecked Sendable {
 
     public var onFrame: (@Sendable (WindowVideoFrame) -> Void)?
     public var onError: (@Sendable (OSStatus) -> Void)?
+    /// VideoToolbox dropped a frame without encoding it; the argument says whether it was a forced keyframe.
+    public var onDroppedFrame: (@Sendable (Bool) -> Void)?
 
     private let session: VTCompressionSession
     private let lock = OSAllocatedUnfairLock(initialState: State())
@@ -138,10 +140,14 @@ public final class WindowVideoEncoder: @unchecked Sendable {
         let width = width, height = height, streamID = streamID
         let status = VTCompressionSessionEncodeFrame(session, imageBuffer: pixelBuffer, presentationTimeStamp: presentationTime,
                                                      duration: .invalid, frameProperties: properties, infoFlagsOut: nil) {
-            [weak self] status, _, sampleBuffer in
+            [weak self] status, infoFlags, sampleBuffer in
             guard let self else { return }
             guard status == noErr, let sampleBuffer else {
-                if status != noErr { self.onError?(status) }
+                if status != noErr {
+                    self.onError?(status)
+                } else if infoFlags.contains(.frameDropped) || sampleBuffer == nil {
+                    self.onDroppedFrame?(forceKeyframe)
+                }
                 return
             }
             guard let frame = Self.frame(from: sampleBuffer, streamID: streamID, width: width, height: height,
@@ -191,6 +197,7 @@ public final class WindowVideoEncoder: @unchecked Sendable {
         }
 
         let length = CMBlockBufferGetDataLength(block)
+        guard length > 0 else { return nil }
         var avcc = Data(count: length)
         let copied = avcc.withUnsafeMutableBytes { raw in
             CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: length, destination: raw.baseAddress!)
