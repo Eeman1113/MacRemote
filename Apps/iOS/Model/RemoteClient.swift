@@ -32,6 +32,9 @@ final class RemoteClient {
 
     private(set) var phase = Phase.idle
     private(set) var hostState: HostState?
+    /// Window (live screen view). Shares this client's session.
+    let window = WindowStreamModel()
+    @ObservationIgnored private var windowSupportPending = false
     private(set) var apps: [AppInfo] = []
     private(set) var artwork: (id: String, image: UIImage)?
     private(set) var trusted: [PairedPeer] = []
@@ -106,6 +109,8 @@ final class RemoteClient {
         }
         deviceName = defaults.string(forKey: "deviceName") ?? UIDevice.current.name
         trusted = trustStore.all()
+        window.send = { [weak self] message in self?.sendWindow(message) }
+        window.canSend = { [weak self] in self?.supportsWindow ?? false }
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-ScreenshotDemo") { loadScreenshotDemo() }
         #endif
@@ -236,6 +241,7 @@ final class RemoteClient {
         }
         connection.onHandshake = { [weak self] message in self?.receive(message) }
         connection.onMessage = { [weak self] message in self?.receive(message) }
+        connection.onBinary = { [weak self] packet in self?.window.receive(packet: packet) }
         connection.onClose = { [weak self, weak connection] reason in
             guard let self, let connection, connection === self.connection else { return }
             self.connectionClosed(reason)
@@ -334,6 +340,7 @@ final class RemoteClient {
         phase = .connected(hostID: host.id)
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         startHeartbeat()
+        windowSupportPending = true
     }
 
     // MARK: Session traffic
@@ -344,6 +351,13 @@ final class RemoteClient {
         case .state(let state):
             hostState = state
             if state.nowPlaying?.artworkID == nil { artwork = nil }
+            // The first state tells us whether this Mac supports Window; resume a viewer that was open.
+            if windowSupportPending {
+                windowSupportPending = false
+                if supportsWindow { window.connectionEstablished() }
+            }
+        case .windowEvent(let event):
+            window.handle(event)
         case .apps(let apps):
             self.apps = apps
         case .artwork(let artwork):
@@ -358,9 +372,19 @@ final class RemoteClient {
             userClosed = true
             closeConnection()
             phase = .failed(hostID: activeHostID, message: reason)
-        case .pong, .ping, .command:
+        case .pong, .ping, .command, .window:
             break
         }
+    }
+
+    /// Whether the connected Mac's host supports Window (older hosts would drop the session on Window messages).
+    var supportsWindow: Bool {
+        isConnected && hostState?.supports(HostFeature.window) == true
+    }
+
+    private func sendWindow(_ message: WindowClientMessage) {
+        guard supportsWindow, let connection else { return }
+        connection.send(.window(message))
     }
 
     /// Sends a command to the connected Mac. High-frequency commands are fire-and-forget.
@@ -467,6 +491,8 @@ final class RemoteClient {
         apps = []
         artwork = nil
         pendingCommands.removeAll()
+        windowSupportPending = false
+        window.connectionLost()
     }
 }
 

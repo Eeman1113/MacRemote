@@ -1,0 +1,261 @@
+import CoreVideo
+import MacRemoteKit
+import os
+import UIKit
+
+/// Receives decoded frames. Implemented by the viewer's UIKit layer view.
+@MainActor
+protocol WindowFrameSink: AnyObject {
+    func display(_ pixelBuffer: CVPixelBuffer)
+}
+
+/// Window on the phone: stream lifecycle, decoding and viewer state.
+///
+/// Owned by `RemoteClient`, so the viewer shares the one authenticated session with Trackpad, Keyboard and
+/// Controls. Decoding runs on a background queue; only finished images touch the main thread.
+@MainActor
+@Observable
+final class WindowStreamModel {
+    enum Phase: Equatable {
+        /// Viewer not open, or the user paused.
+        case idle
+        case starting
+        case streaming
+        /// The Mac paused the stream (asleep, display change); it resumes on its own.
+        case paused(String)
+        case failed(WindowError)
+    }
+
+    private(set) var phase = Phase.idle
+    private(set) var displays: [WindowDisplay] = []
+    private(set) var info: WindowStreamInfo?
+    private(set) var hostStats: WindowStreamStats?
+    private(set) var decodeFPS: Double = 0
+    private(set) var droppedFrames = 0
+    private(set) var hasFrame = false
+    /// The user tapped pause; the last frame stays on screen.
+    private(set) var isPausedByUser = false
+
+    /// The display currently shown (or about to be).
+    var currentDisplay: WindowDisplay? { info?.display }
+
+    @ObservationIgnored weak var sink: WindowFrameSink?
+    @ObservationIgnored var send: ((WindowClientMessage) -> Void)?
+    @ObservationIgnored var canSend: (() -> Bool)?
+
+    @ObservationIgnored private var isViewerVisible = false
+    @ObservationIgnored private var stopTask: Task<Void, Never>?
+    @ObservationIgnored private var selectedDisplayID: UInt32?
+    @ObservationIgnored private var reassembler = WindowVideoReassembler()
+    @ObservationIgnored private let decodeQueue = DispatchQueue(label: "com.eeman1113.macremote.window.decode", qos: .userInteractive)
+    @ObservationIgnored private let decoder = WindowVideoDecoder()
+    @ObservationIgnored private var decodedThisSecond = 0
+    @ObservationIgnored private var statsTask: Task<Void, Never>?
+    @ObservationIgnored private var lastViewport: WindowViewport?
+    @ObservationIgnored private var viewportTask: Task<Void, Never>?
+    @ObservationIgnored private var thermalObserver: NSObjectProtocol?
+    private static let log = Logger(subsystem: "com.eeman1113.macremote", category: "Window")
+
+    init() {
+        decoder.onImage = { [weak self] image in
+            DispatchQueue.main.async { self?.decoded(image) }
+        }
+        decoder.onNeedsKeyframe = { [weak self] streamID in
+            DispatchQueue.main.async { self?.send?(.requestKeyframe(streamID: streamID)) }
+        }
+        thermalObserver = NotificationCenter.default.addObserver(forName: ProcessInfo.thermalStateDidChangeNotification,
+                                                                 object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.thermalStateChanged() }
+        }
+    }
+
+    // MARK: Viewer lifecycle
+
+    /// The Window tab became visible or hidden. Streams only while it's visible (with a short grace period so
+    /// a quick tab switch doesn't restart the stream).
+    func setViewerVisible(_ visible: Bool) {
+        isViewerVisible = visible
+        stopTask?.cancel()
+        if visible {
+            if !isPausedByUser { startIfPossible() }
+        } else {
+            stopTask = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(4))
+                guard !Task.isCancelled, let self, !self.isViewerVisible else { return }
+                self.stopStreaming()
+            }
+        }
+    }
+
+    func togglePause() {
+        isPausedByUser.toggle()
+        if isPausedByUser { stopStreaming() } else { startIfPossible() }
+    }
+
+    func select(_ display: WindowDisplay) {
+        selectedDisplayID = display.id
+        guard phase != .idle else { return startIfPossible() }
+        send?(.selectDisplay(display.id))
+        phase = .starting
+    }
+
+    func retry() {
+        if case .failed = phase { phase = .idle }
+        startIfPossible()
+    }
+
+    /// The session (re)authenticated: resume if the viewer is open.
+    func connectionEstablished() {
+        if isViewerVisible, !isPausedByUser { startIfPossible() }
+    }
+
+    /// The session dropped. Keep the last frame visible; the client reconnects on its own.
+    func connectionLost() {
+        if phase != .idle, !isFailed { phase = .idle }
+        resetDecoding()
+        statsTask?.cancel()
+    }
+
+    private var isFailed: Bool {
+        if case .failed = phase { true } else { false }
+    }
+
+    private func startIfPossible() {
+        guard canSend?() == true else { return }
+        switch phase {
+        case .starting, .streaming: return
+        default: break
+        }
+        resetDecoding()
+        phase = .starting
+        let limits = Self.decoderLimits()
+        send?(.start(WindowStartRequest(displayID: selectedDisplayID, maxLongEdge: limits.long, maxShortEdge: limits.short)))
+        if let lastViewport { send?(.viewport(lastViewport)) }
+        startStats()
+    }
+
+    private func stopStreaming() {
+        if canSend?() == true, phase != .idle { send?(.stop) }
+        phase = .idle
+        statsTask?.cancel()
+        resetDecoding()
+    }
+
+    private func resetDecoding() {
+        reassembler.reset()
+        decodeQueue.async { [decoder] in decoder.reset() }
+    }
+
+    /// iPhones decode 4K H.264 in hardware; under thermal pressure ask for less.
+    private static func decoderLimits() -> (long: Int, short: Int) {
+        switch ProcessInfo.processInfo.thermalState {
+        case .serious, .critical: (1920, 1080)
+        default: (4096, 2304)
+        }
+    }
+
+    private func thermalStateChanged() {
+        guard phase == .streaming else { return }
+        Self.log.info("Thermal state \(ProcessInfo.processInfo.thermalState.rawValue); renegotiating stream limits")
+        let limits = Self.decoderLimits()
+        send?(.start(WindowStartRequest(displayID: currentDisplay?.id, maxLongEdge: limits.long, maxShortEdge: limits.short)))
+    }
+
+    // MARK: Viewport (zoom-aware quality)
+
+    /// Called as the user zooms. Sent at most every 300 ms.
+    func updateViewport(zoom: Double, viewerLongEdgePixels: Int) {
+        let viewport = WindowViewport(zoom: (zoom * 100).rounded() / 100, viewerLongEdgePixels: viewerLongEdgePixels)
+        guard viewport != lastViewport else { return }
+        lastViewport = viewport
+        viewportTask?.cancel()
+        viewportTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled, let self, self.phase == .streaming || self.phase == .starting else { return }
+            self.send?(.viewport(viewport))
+        }
+    }
+
+    // MARK: Incoming
+
+    func handle(_ event: WindowHostEvent) {
+        switch event {
+        case .displays(let displays):
+            self.displays = displays
+        case .configured(let info):
+            self.info = info
+            if phase != .idle { phase = .streaming }
+        case .stats(let stats):
+            hostStats = stats
+        case .paused(let reason):
+            if phase != .idle { phase = .paused(reason) }
+        case .stopped(.hostQuit):
+            phase = .paused("MacRemote Host quit on the Mac.")
+        case .stopped:
+            phase = .idle
+        case .error(let error):
+            Self.log.error("Window error: \(error.message, privacy: .public)")
+            phase = .failed(error)
+        }
+    }
+
+    /// One encrypted binary payload from the session.
+    func receive(packet: Data) {
+        guard phase == .streaming || phase == .starting else { return }
+        do {
+            guard let frame = try reassembler.append(packet) else { return }
+            decodeQueue.async { [decoder] in decoder.decode(frame) }
+        } catch {
+            Self.log.error("Bad video packet: \(String(describing: error), privacy: .public)")
+            reassembler.reset()
+            if let id = info?.streamID { send?(.requestKeyframe(streamID: id)) }
+        }
+    }
+
+    private func decoded(_ image: WindowVideoDecoder.DecodedImage) {
+        guard phase == .streaming || phase == .starting else { return }
+        // Every decoded frame is acknowledged: it drives backpressure and bitrate on the Mac.
+        send?(.ack(WindowFrameAck(streamID: image.frame.streamID, sequence: image.frame.sequence,
+                                  captureTime: image.frame.captureTime, decodeMilliseconds: image.decodeMilliseconds)))
+        sink?.display(image.pixelBuffer)
+        decodedThisSecond += 1
+        if !hasFrame { hasFrame = true }
+    }
+
+    private func startStats() {
+        statsTask?.cancel()
+        statsTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                guard let self else { return }
+                self.decodeFPS = Double(self.decodedThisSecond)
+                self.decodedThisSecond = 0
+                let abandoned = self.reassembler.abandonedFrames
+                // The decoder's counters belong to the decode queue.
+                self.decodeQueue.async { [decoder = self.decoder] in
+                    let dropped = decoder.droppedFrames + abandoned
+                    DispatchQueue.main.async { if self.droppedFrames != dropped { self.droppedFrames = dropped } }
+                }
+            }
+        }
+    }
+
+    // MARK: Presentation helpers
+
+    /// "HD · 30 fps"-style summary for the quality badge.
+    var qualityLabel: String? {
+        guard let info, phase == .streaming else { return nil }
+        let long = max(info.width, info.height)
+        let tier = long >= 2800 ? "Native" : long >= 1800 ? "HD" : long >= 1200 ? "SD+" : "Low"
+        return "\(tier) · \(info.framesPerSecond) fps"
+    }
+
+    enum QualityLevel { case good, fair, poor }
+
+    var qualityLevel: QualityLevel {
+        guard let stats = hostStats else { return .fair }
+        if stats.latencyMilliseconds > 400 || decodeFPS < Double(stats.framesPerSecond) * 0.4 && stats.captureFPS > 5 { return .poor }
+        if stats.latencyMilliseconds > 150 { return .fair }
+        return .good
+    }
+}
