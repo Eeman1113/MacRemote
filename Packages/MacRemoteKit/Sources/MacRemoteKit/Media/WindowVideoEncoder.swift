@@ -31,8 +31,11 @@ public final class WindowVideoEncoder: @unchecked Sendable {
     public let streamID: UInt32
     public let width: Int
     public let height: Int
-    /// True when VideoToolbox picked a hardware encoder.
-    public let isHardwareAccelerated: Bool
+    /// Whether VideoToolbox picked a hardware encoder; nil when the encoder doesn't report it (the low-latency
+    /// real-time encoder doesn't answer this query).
+    public let isHardwareAccelerated: Bool?
+    /// VideoToolbox's identifier for the chosen encoder, e.g. `com.apple.videotoolbox.videoencoder.h264.rtvc`.
+    public let encoderID: String
     /// True when low-latency rate control is active (macOS 12+/iOS 15+ hardware).
     public let isLowLatency: Bool
 
@@ -85,11 +88,16 @@ public final class WindowVideoEncoder: @unchecked Sendable {
 
         // valueOut is a CFTypeRef out-parameter (+1 retained, taken over by ARC).
         var hardware: CFTypeRef?
-        _ = withUnsafeMutablePointer(to: &hardware) {
+        let hardwareStatus = withUnsafeMutablePointer(to: &hardware) {
             VTSessionCopyProperty(created, key: kVTCompressionPropertyKey_UsingHardwareAcceleratedVideoEncoder,
                                   allocator: nil, valueOut: $0)
         }
-        isHardwareAccelerated = (hardware as? Bool) ?? false
+        isHardwareAccelerated = hardwareStatus == noErr ? (hardware as? Bool) : nil
+        var identifier: CFTypeRef?
+        _ = withUnsafeMutablePointer(to: &identifier) {
+            VTSessionCopyProperty(created, key: kVTCompressionPropertyKey_EncoderID, allocator: nil, valueOut: $0)
+        }
+        encoderID = identifier as? String ?? "unknown"
 
         set(kVTCompressionPropertyKey_RealTime, kCFBooleanTrue)
         set(kVTCompressionPropertyKey_AllowFrameReordering, kCFBooleanFalse)
@@ -100,7 +108,7 @@ public final class WindowVideoEncoder: @unchecked Sendable {
         set(kVTCompressionPropertyKey_MaxFrameDelayCount, 0 as CFNumber)
         update(framesPerSecond: settings.framesPerSecond, bitrate: settings.bitrate)
         VTCompressionSessionPrepareToEncodeFrames(created)
-        Self.log.info("Encoder \(settings.width)x\(settings.height) hw=\(self.isHardwareAccelerated) lowLatency=\(lowLatency)")
+        Self.log.info("Encoder \(settings.width)x\(settings.height) \(self.encoderID, privacy: .public) hw=\(self.isHardwareAccelerated.map(String.init) ?? "unreported", privacy: .public) lowLatency=\(lowLatency)")
     }
 
     deinit {

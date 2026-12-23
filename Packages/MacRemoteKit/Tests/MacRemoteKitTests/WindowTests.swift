@@ -174,6 +174,17 @@ struct AdaptiveStreamTests {
         #expect(detail.framesPerSecond < overview.framesPerSecond, "Detail trades motion for sharpness")
     }
 
+    @Test("Small viewer-size changes don't change the overview resolution")
+    func overviewSteps() {
+        var controller = AdaptiveStreamController(limits: Self.retina, now: 0)
+        var widths: Set<Int> = []
+        for viewer in stride(from: 1150, through: 1270, by: 10) {
+            controller.setViewport(zoom: 1, viewerLongEdgePixels: viewer)
+            widths.insert(controller.target().width)
+        }
+        #expect(widths.count == 1)
+    }
+
     @Test("Decoder and encoder limits are respected and dimensions stay even")
     func limits() {
         var controller = AdaptiveStreamController(

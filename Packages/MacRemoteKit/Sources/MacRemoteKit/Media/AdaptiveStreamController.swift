@@ -50,6 +50,7 @@ public struct AdaptiveStreamController: Sendable {
     public static let maxBitrate = 40_000_000
     static let resolutionLadder: [Double] = [1.0, 0.8, 0.64, 0.5, 0.4]
     static let detailZoom = 1.6
+    static let overviewSteps: [Double] = [1280, 1600, 1920]
     static let maxFramesInFlight = 4
     /// Hardware H.264 encoders handle up to 4096 px on the long edge.
     static let encoderMaxLongEdge = 4096
@@ -215,10 +216,12 @@ public struct AdaptiveStreamController: Sendable {
         let displayShort = min(limits.displayPixelWidth, limits.displayPixelHeight)
         guard displayLong > 0, displayShort > 0 else { return (1280, 720) }
 
-        // Overview: about as many pixels as the phone shows (with headroom), never more than 1920.
+        // Overview: about as many pixels as the phone shows (with headroom), snapped to fixed steps so small
+        // viewer-size changes (chrome showing/hiding, rotation within a step) don't restart the encoder.
         // Detail: the display's native pixels, so the source really contains the small text.
         let modeLong: Double = switch mode {
-        case .overview: min(Double(displayLong), max(1280, min(1920, Double(viewerLongEdge) * 1.25)))
+        case .overview:
+            min(Double(displayLong), Self.overviewSteps.first { $0 >= Double(viewerLongEdge) * 1.25 } ?? Self.overviewSteps.last!)
         case .detail: Double(displayLong)
         }
         var scale = modeLong / Double(displayLong) * Self.resolutionLadder[ladderIndex]

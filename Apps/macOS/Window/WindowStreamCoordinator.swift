@@ -240,7 +240,7 @@ final class WindowStreamCoordinator {
         self.encoder = encoder
         controller?.resetInFlight()
         forceKeyframe = true
-        Self.log.info("Stream \(self.streamID): \(target.width)x\(target.height)@\(target.framesPerSecond) \(target.bitrate / 1000) kb/s hw=\(encoder.isHardwareAccelerated)")
+        Self.log.info("Stream \(self.streamID): \(target.width)x\(target.height)@\(target.framesPerSecond) \(target.bitrate / 1000) kb/s \(encoder.encoderID, privacy: .public)")
     }
 
     private func captured(_ frame: WindowCaptureManager.CapturedFrame) {
