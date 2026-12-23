@@ -158,6 +158,7 @@ struct WindowView: View {
                 .accessibilityLabel("Live, \(label). Shows stream details")
             }
             Spacer(minLength: 0)
+            DisplayPicker(model: model)
             Button(isFullScreen ? "Exit Full Screen" : "Full Screen",
                    systemImage: isFullScreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") {
                 isFullScreen.toggle()
@@ -274,6 +275,46 @@ struct WindowView: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .glassEffect(.regular, in: .rect(cornerRadius: 18))
+    }
+}
+
+/// Switches which Mac display is shown. Only appears when the Mac has more than one.
+struct DisplayPicker: View {
+    let model: WindowStreamModel
+    var compact = false
+
+    var body: some View {
+        if model.displays.count > 1 {
+            Menu {
+                Picker("Display", selection: Binding(
+                    get: { model.currentDisplay?.id ?? model.displays.first(where: \.isMain)?.id ?? 0 },
+                    set: { id in if let display = model.displays.first(where: { $0.id == id }) { model.select(display) } }
+                )) {
+                    ForEach(model.displays) { display in
+                        Label("\(display.name) · \(display.pixelWidth)×\(display.pixelHeight)",
+                              systemImage: display.isMain ? "laptopcomputer" : "display")
+                            .tag(display.id)
+                    }
+                }
+                .pickerStyle(.inline)
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "display.2")
+                    if !compact {
+                        Text(model.currentDisplay?.name ?? "Display")
+                            .lineLimit(1)
+                            .frame(maxWidth: 110)
+                    }
+                    Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.bold)).foregroundStyle(.secondary)
+                }
+                .font(.caption.weight(.semibold))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 8)
+                .glassEffect(.regular.interactive(), in: .capsule)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Display: \(model.currentDisplay?.name ?? "unknown"). Choose another display")
+        }
     }
 }
 

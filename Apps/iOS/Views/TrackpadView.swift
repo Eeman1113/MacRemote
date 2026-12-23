@@ -100,6 +100,9 @@ struct TrackpadView: View {
                          displaySize: model.currentDisplay.map { CGSize(width: $0.pointWidth, height: $0.pointHeight) },
                          onZoomChange: { _ in }, onSingleTap: {}, sendCommand: { client.send($0) })
                 .opacity(model.hasFrame ? 1 : 0)
+            DisplayPicker(model: model, compact: true)
+                .padding(8)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
             if !model.hasFrame {
                 switch model.phase {
                 case .failed(let error):
