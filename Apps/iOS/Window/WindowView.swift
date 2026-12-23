@@ -1,5 +1,6 @@
 import MacRemoteKit
 import SwiftUI
+import UIKit
 
 /// Window: a live view of the Mac's screen with zoom, pan, display switching and built-in remote control.
 struct WindowView: View {
@@ -68,7 +69,37 @@ struct WindowView: View {
         .animation(.smooth(duration: 0.25), value: chromeVisible)
         .animation(.smooth(duration: 0.25), value: showsTrackpad)
         .animation(.smooth(duration: 0.3), value: isFullScreen)
+        #if DEBUG
+        .task(id: model.hasFrame) { await applyScreenshotHooks() }
+        #endif
     }
+
+    #if DEBUG
+    @State private var appliedScreenshotHooks = false
+
+    /// Screenshot hooks (Debug builds only), read once from launch arguments when the first frame arrives:
+    /// `-WindowZoom 3 -WindowZoomCenter 0.3,0.4` (center as 0...1 of the display), `-WindowMode control`,
+    /// `-WindowFullScreen YES`, `-WindowShowsTrackpad YES`, `-WindowLandscape YES`.
+    /// (`-windowShowsStats YES` already works through @AppStorage.)
+    private func applyScreenshotHooks() async {
+        let defaults = UserDefaults.standard
+        guard model.hasFrame, !appliedScreenshotHooks else { return }
+        appliedScreenshotHooks = true
+        if defaults.string(forKey: "WindowMode") == "control" { mode = .control }
+        if defaults.bool(forKey: "WindowShowsTrackpad") { showsTrackpad = true }
+        if defaults.bool(forKey: "WindowFullScreen") { isFullScreen = true }
+        if defaults.bool(forKey: "WindowLandscape"),
+           let scene = UIApplication.shared.connectedScenes.first(where: { $0 is UIWindowScene }) as? UIWindowScene {
+            scene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight)) { _ in }
+        }
+        let zoom = defaults.double(forKey: "WindowZoom")
+        guard zoom > 1 else { return }
+        try? await Task.sleep(for: .seconds(1.5)) // let layout (and any rotation) settle first
+        let parts = (defaults.string(forKey: "WindowZoomCenter") ?? "").split(separator: ",").compactMap { Double($0) }
+        let center = parts.count == 2 ? CGPoint(x: parts[0], y: parts[1]) : CGPoint(x: 0.5, y: 0.5)
+        controller.debugZoom(scale: zoom, normalizedCenter: center)
+    }
+    #endif
 
     // MARK: Viewer
 

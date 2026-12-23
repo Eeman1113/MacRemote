@@ -22,7 +22,25 @@ final class WindowViewerController {
     func fit() { view?.fit(animated: true) }
     func zoomIn() { view?.zoom(by: 1.6) }
     func zoomOut() { view?.zoom(by: 1 / 1.6) }
+
+    #if DEBUG
+    /// Screenshot hook (Debug only): zoom to `scale`, centred on a point given as 0...1 of the Mac display.
+    func debugZoom(scale: CGFloat, normalizedCenter center: CGPoint) {
+        view?.debugZoom(scale: scale, normalizedCenter: center)
+    }
+    #endif
 }
+
+#if DEBUG
+extension WindowScrollView {
+    fileprivate func debugZoom(scale: CGFloat, normalizedCenter center: CGPoint) {
+        let size = frameView.bounds.size
+        guard size.width > 0, size.height > 0 else { return }
+        let point = CGPoint(x: center.x * size.width, y: center.y * size.height)
+        zoom(to: zoomRect(center: point, scale: min(scale, maximumZoomScale)), animated: false)
+    }
+}
+#endif
 
 struct WindowViewer: UIViewRepresentable {
     let model: WindowStreamModel
