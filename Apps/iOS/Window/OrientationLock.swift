@@ -9,9 +9,16 @@ enum OrientationLock {
         mask = allowed ? .allButUpsideDown : .portrait
         guard let scene = UIApplication.shared.connectedScenes.first(where: { $0 is UIWindowScene }) as? UIWindowScene else { return }
         scene.keyWindow?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
-        if !allowed {
-            scene.requestGeometryUpdate(.iOS(interfaceOrientations: .portrait)) { _ in }
+        // Only ask for portrait while the app is on screen; during close the request fails anyway.
+        // The error handler runs on a background queue, so it must not inherit this type's main-actor
+        // isolation: an isolated closure there traps the app (it looked like a crash when closing it).
+        if !allowed, scene.activationState == .foregroundActive {
+            scene.requestGeometryUpdate(.iOS(interfaceOrientations: .portrait), errorHandler: OrientationLock.ignoreGeometryError)
         }
+    }
+
+    nonisolated static func ignoreGeometryError(_ error: any Error) {
+        // Nothing to do: the next layout pass applies the portrait-only mask.
     }
 }
 

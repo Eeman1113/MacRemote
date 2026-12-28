@@ -120,6 +120,7 @@ struct TypingPreview: View {
     let text: String
     let isTyping: Bool
     let placeholder: String
+    var minHeight: CGFloat = 60
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 0.55)) { context in
@@ -135,7 +136,7 @@ struct TypingPreview: View {
             .font(.system(.body, design: .monospaced))
             .lineLimit(3)
             .truncationMode(.head)
-            .frame(maxWidth: .infinity, minHeight: 60, alignment: .topLeading)
+            .frame(maxWidth: .infinity, minHeight: minHeight, alignment: minHeight > 0 ? .topLeading : .leading)
             .accessibilityLabel(text.isEmpty ? placeholder : "Typed: \(text)")
         }
     }

@@ -43,7 +43,7 @@ struct TrackpadView: View {
                     ZStack {
                         TrackpadSurface(speed: speed, naturalScrolling: naturalScrolling, haptics: haptics,
                                         swipeBetweenPages: swipeBetweenPages, isDragging: $isDragging) { client.send($0) }
-                        hints(compact: showsScreen && client.supportsWindow)
+                        TrackpadHints(compact: showsScreen && client.supportsWindow, isDragging: isDragging)
                             .allowsHitTesting(false)
                     }
                     // With the screen showing, the trackpad takes whatever room the screen leaves.
@@ -122,9 +122,14 @@ struct TrackpadView: View {
         .clipShape(.rect(cornerRadius: 20))
         .glassEffect(.regular, in: .rect(cornerRadius: 20))
     }
+}
 
-    /// Gesture hints. With the screen preview showing, a smaller version fits the shorter trackpad.
-    private func hints(compact: Bool) -> some View {
+/// Trackpad gesture hints, shared by the Trackpad tab and Window's trackpad. `compact` fits a shorter surface.
+struct TrackpadHints: View {
+    var compact: Bool
+    var isDragging: Bool
+
+    var body: some View {
         VStack(spacing: compact ? 8 : 18) {
             Image(systemName: isDragging ? "hand.draw.fill" : "hand.point.up.left.fill")
                 .font(.system(size: compact ? 22 : 40))
@@ -151,11 +156,13 @@ struct TrackpadView: View {
     }
 }
 
-private struct ClickButton: View {
+/// Left or right click button, shared by the Trackpad tab and Window's trackpad.
+struct ClickButton: View {
     @Environment(RemoteClient.self) private var client
     @AppStorage(RemoteSettings.haptics) private var haptics = true
     let title: String
     let button: MouseButton
+    var height: CGFloat = 56
     @State private var taps = 0
 
     var body: some View {
@@ -165,7 +172,7 @@ private struct ClickButton: View {
         } label: {
             Text(title)
                 .font(.headline)
-                .frame(maxWidth: .infinity, minHeight: 56)
+                .frame(maxWidth: .infinity, minHeight: height)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)

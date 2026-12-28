@@ -3,9 +3,14 @@ import SwiftUI
 import UIKit
 
 /// Window: a live view of the Mac's screen with zoom, pan, display switching and built-in remote control.
+///
+/// The screen sits in a card under the top bar and the open tool (trackpad or keyboard) takes the space below
+/// it, like the Trackpad tab's split view. With no tool open the card is as large as it can be and shortcuts to
+/// the tools fill the rest. With the keyboard up everything sits above it, so the keyboard never covers the screen.
 struct WindowView: View {
     @Environment(RemoteClient.self) private var client
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Binding var selection: Tabs
 
     @AppStorage(RemoteSettings.pointerSpeed) private var speed = RemoteSettings.defaultPointerSpeed
@@ -28,8 +33,17 @@ struct WindowView: View {
     private var model: WindowStreamModel { client.window }
     /// Every capsule and circle in the top bar shares this height.
     private static let barHeight: CGFloat = 40
-    /// Every control in the bottom bar shares this height.
+    /// Every button in the bottom toolbar shares this height.
     private static let controlHeight: CGFloat = 44
+    /// Space between the stacked pieces (top bar, screen, tool, toolbar).
+    private static let spacing: CGFloat = 12
+    /// The screen card's corners, the same as the Trackpad tab's screen preview.
+    private static let cardRadius: CGFloat = 20
+    /// The trackpad surface's corners, the same as the Trackpad tab's.
+    private static let surfaceRadius: CGFloat = 36
+
+    /// Landscape on iPhone: the tool sits beside the screen instead of under it.
+    private var isWide: Bool { verticalSizeClass == .compact }
 
     var body: some View {
         Group {
@@ -42,7 +56,7 @@ struct WindowView: View {
                     Text("Window needs the latest MacRemote Host on your Mac.")
                 }
             } else {
-                viewer
+                content
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -66,9 +80,14 @@ struct WindowView: View {
         .onChange(of: scenePhase) { _, phase in
             if isOnScreen { model.setViewerVisible(phase == .active, viewer: "window") }
         }
+        // One tool at a time: the trackpad and the keyboard both want the space under the screen.
+        .onChange(of: isTyping) { _, typing in if typing { showsTrackpad = false } }
+        .onChange(of: showsTrackpad) { _, shows in if shows { isTyping = false } }
         .animation(.smooth(duration: 0.25), value: chromeVisible)
-        .animation(.smooth(duration: 0.25), value: showsTrackpad)
+        .animation(.smooth(duration: 0.35), value: showsTrackpad)
+        .animation(.smooth(duration: 0.35), value: isTyping)
         .animation(.smooth(duration: 0.3), value: isFullScreen)
+        .animation(.smooth(duration: 0.25), value: showsStats)
         #if DEBUG
         .task(id: model.hasFrame) { await applyScreenshotHooks() }
         #endif
@@ -79,7 +98,7 @@ struct WindowView: View {
 
     /// Screenshot hooks (Debug builds only), read once from launch arguments when the first frame arrives:
     /// `-WindowZoom 3 -WindowZoomCenter 0.3,0.4` (center as 0...1 of the display), `-WindowMode control`,
-    /// `-WindowFullScreen YES`, `-WindowShowsTrackpad YES`, `-WindowLandscape YES`.
+    /// `-WindowFullScreen YES`, `-WindowShowsTrackpad YES`, `-WindowShowsKeyboard YES`, `-WindowLandscape YES`.
     /// (`-windowShowsStats YES` already works through @AppStorage.)
     private func applyScreenshotHooks() async {
         let defaults = UserDefaults.standard
@@ -87,10 +106,14 @@ struct WindowView: View {
         appliedScreenshotHooks = true
         if defaults.string(forKey: "WindowMode") == "control" { mode = .control }
         if defaults.bool(forKey: "WindowShowsTrackpad") { showsTrackpad = true }
+        if defaults.bool(forKey: "WindowShowsKeyboard") {
+            isTyping = true
+            if let text = defaults.string(forKey: "WindowTypedText") { typed = text }
+        }
         if defaults.bool(forKey: "WindowFullScreen") { isFullScreen = true }
         if defaults.bool(forKey: "WindowLandscape"),
            let scene = UIApplication.shared.connectedScenes.first(where: { $0 is UIWindowScene }) as? UIWindowScene {
-            scene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight)) { _ in }
+            scene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight), errorHandler: OrientationLock.ignoreGeometryError)
         }
         let zoom = defaults.double(forKey: "WindowZoom")
         guard zoom > 1 else { return }
@@ -101,41 +124,43 @@ struct WindowView: View {
     }
     #endif
 
-    // MARK: Viewer
+    // MARK: Layout
 
-    private var viewer: some View {
-        ZStack {
-            WindowViewer(model: model, controller: controller, mode: mode, isActive: isOnScreen,
-                         displaySize: model.currentDisplay.map { CGSize(width: $0.pointWidth, height: $0.pointHeight) },
-                         onZoomChange: { zoom in
-                             let zoomed = zoom > 1.01
-                             if zoomed != isZoomed { isZoomed = zoomed }
-                         },
-                         onSingleTap: {
-                             if isFullScreen { chromeVisible.toggle() }
-                         },
-                         sendCommand: { client.send($0) })
-                // The keyboard slides over the viewer instead of squashing it (which would reset the zoom).
-                .ignoresSafeArea(.keyboard)
-                .ignoresSafeArea(edges: isFullScreen ? .all : [])
-                .opacity(model.hasFrame ? 1 : 0)
+    /// The display's shape (width / height), so the card hugs the screen with no bars.
+    private var displayAspect: CGFloat {
+        model.currentDisplay.map { CGFloat($0.pointWidth) / CGFloat(max($0.pointHeight, 1)) } ?? 16.0 / 10.0
+    }
 
-            statusOverlay
-
-            if chromeVisible || !isFullScreen {
-                VStack(spacing: 10) {
-                    topBar
-                    if showsStats { StatsPanel(model: model).transition(.opacity) }
-                    Spacer(minLength: 0)
-                    if showsTrackpad { trackpadPanel.transition(.move(edge: .bottom).combined(with: .opacity)) }
-                    if isTyping { typingStrip.transition(.move(edge: .bottom).combined(with: .opacity)) }
-                    controlBar
-                }
-                .padding(.horizontal, 12)
-                .padding(.bottom, 8)
-                .transition(.opacity)
+    private var content: some View {
+        // The screen card keeps the same place in the hierarchy in every state (split, full screen, rotated),
+        // so the viewer is never rebuilt and the zoom survives every change.
+        VStack(spacing: isFullScreen ? 0 : Self.spacing) {
+            if !isFullScreen {
+                topBar
+                if showsStats { StatsPanel(model: model).transition(.move(edge: .top).combined(with: .opacity)) }
             }
 
+            let split = isWide ? AnyLayout(HStackLayout(spacing: Self.spacing)) : AnyLayout(VStackLayout(spacing: Self.spacing))
+            split {
+                screenCard
+                    .layoutPriority(1)
+                if !isFullScreen {
+                    toolArea
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .overlay { statusOverlay }
+
+            if !isFullScreen {
+                controlBar
+            }
+        }
+        .padding(.horizontal, isFullScreen ? 0 : 12)
+        .padding(.bottom, isFullScreen ? 0 : 8)
+        .overlay {
+            if isFullScreen && chromeVisible { fullScreenChrome.transition(.opacity) }
+        }
+        .background {
             KeyCaptureView(isActive: $isTyping, onText: { text in
                 typed = RemoteTyping.appending(text, to: typed)
                 RemoteTyping.send(text, modifiers: &modifiers, client: client)
@@ -149,13 +174,63 @@ struct WindowView: View {
         }
     }
 
+    /// The Mac's live screen. A rounded card shaped like the display in the split; edge to edge in full screen.
+    private var screenCard: some View {
+        AspectFitLayout(aspect: displayAspect, fills: isFullScreen) {
+            ZStack {
+                WindowViewer(model: model, controller: controller, mode: mode, isActive: isOnScreen,
+                             displaySize: model.currentDisplay.map { CGSize(width: $0.pointWidth, height: $0.pointHeight) },
+                             onZoomChange: { zoom in
+                                 let zoomed = zoom > 1.01
+                                 if zoomed != isZoomed { isZoomed = zoomed }
+                             },
+                             onSingleTap: {
+                                 if isFullScreen { chromeVisible.toggle() }
+                             },
+                             sendCommand: { client.send($0) })
+                    .opacity(model.hasFrame ? 1 : 0)
+                if !model.hasFrame, case .starting = model.phase {
+                    ProgressView()
+                }
+            }
+            .clipShape(.rect(cornerRadius: isFullScreen ? 0 : Self.cardRadius))
+            .glassEffect(isFullScreen ? .identity : .regular, in: .rect(cornerRadius: isFullScreen ? 0 : Self.cardRadius))
+            // In Control mode touches go to the Mac, so the card says so with an accent edge.
+            .overlay {
+                RoundedRectangle(cornerRadius: Self.cardRadius)
+                    .strokeBorder(Color.accentColor.opacity(0.9), lineWidth: 2)
+                    .opacity(mode == .control && !isFullScreen ? 1 : 0)
+                    .allowsHitTesting(false)
+            }
+            .animation(.smooth(duration: 0.25), value: mode)
+        }
+        // The keyboard sits under the split, never over the screen; full screen keeps the screen still under it.
+        .ignoresSafeArea(.all, edges: isFullScreen ? .all : [])
+    }
+
+    /// Whatever goes with the screen: the trackpad, the keyboard keys, or shortcuts to them.
+    @ViewBuilder private var toolArea: some View {
+        if showsTrackpad {
+            trackpadTool
+                .transition(.move(edge: isWide ? .trailing : .bottom).combined(with: .opacity))
+        } else if isTyping {
+            keyboardTool
+                .frame(maxHeight: isWide ? .infinity : nil, alignment: .bottom)
+                .transition(.move(edge: isWide ? .trailing : .bottom).combined(with: .opacity))
+        } else {
+            ToolShelf(mode: mode,
+                      openTrackpad: { showsTrackpad = true },
+                      openKeyboard: { isTyping = true })
+                .transition(.opacity)
+        }
+    }
+
+    // MARK: Status
+
     @ViewBuilder private var statusOverlay: some View {
         switch model.phase {
         case .starting where !model.hasFrame:
-            VStack(spacing: 14) {
-                ProgressView().controlSize(.large)
-                Text("Connecting to your Mac’s screen…").font(.callout).foregroundStyle(.secondary)
-            }
+            EmptyView() // The card shows a spinner.
         case .paused(let reason):
             StatusCard(symbol: "pause.circle.fill", tint: .orange, title: "Paused", message: reason)
         case .failed(let error):
@@ -177,6 +252,8 @@ struct WindowView: View {
             EmptyView()
         }
     }
+
+    // MARK: Top bar
 
     /// The widest layout that fits on one line: names drop first from the Mac pill, then from the display
     /// picker, so nothing ever wraps or squeezes into "Ee…" (iPhone portrait shows icons, landscape shows names).
@@ -208,97 +285,354 @@ struct WindowView: View {
         }
     }
 
-    private var controlBar: some View {
-        GlassEffectContainer(spacing: 8) {
-            HStack(spacing: 8) {
-                // A glass capsule the same height as the round buttons (a segmented picker is shorter).
-                ModeSwitch(mode: $mode, height: Self.controlHeight)
+    // MARK: Full screen
 
-                barButton(showsTrackpad ? "Hide Trackpad" : "Trackpad", systemImage: "hand.point.up.left.fill", isOn: showsTrackpad) {
-                    showsTrackpad.toggle()
-                }
-                barButton(isTyping ? "Hide Keyboard" : "Keyboard", systemImage: "keyboard", isOn: isTyping) {
-                    isTyping.toggle()
-                }
-                if isZoomed {
-                    barButton("Fit to Screen", systemImage: "arrow.down.right.and.arrow.up.left.rectangle", isOn: false) { controller.fit() }
-                        .transition(.scale.combined(with: .opacity))
-                }
-                Menu {
-                    Section {
-                        Button("Zoom In", systemImage: "plus.magnifyingglass") { controller.zoomIn() }
-                        Button("Zoom Out", systemImage: "minus.magnifyingglass") { controller.zoomOut() }
-                        Button("Fit to Screen", systemImage: "rectangle.arrowtriangle.2.inward") { controller.fit() }
-                    }
-                    if model.displays.count > 1 {
-                        Section("Display") {
-                            ForEach(model.displays) { display in
-                                Button {
-                                    model.select(display)
-                                } label: {
-                                    if display.id == model.currentDisplay?.id {
-                                        Label(display.name, systemImage: "checkmark")
-                                    } else {
-                                        Text(display.name)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    Section {
-                        Button(model.isPausedByUser ? "Resume Viewing" : "Pause Viewing",
-                               systemImage: model.isPausedByUser ? "play.fill" : "pause.fill") { model.togglePause() }
-                        Toggle("Stream Details", systemImage: "chart.bar.xaxis", isOn: $showsStats)
-                    }
-                } label: {
-                    Image(systemName: "ellipsis")
-                        .font(.headline)
-                        .frame(width: Self.controlHeight, height: Self.controlHeight)
-                        .glassEffect(.regular.interactive(), in: .circle)
-                }
-                .accessibilityLabel("More viewer options")
+    /// Full screen: the same controls float over the screen (tap the screen to hide or show them).
+    private var fullScreenChrome: some View {
+        VStack(spacing: 10) {
+            topBar
+            if showsStats { StatsPanel(model: model).transition(.opacity) }
+            Spacer(minLength: 0)
+            if showsTrackpad {
+                trackpadTool
+                    .frame(height: 230)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
             }
+            if isTyping { keyboardTool.transition(.move(edge: .bottom).combined(with: .opacity)) }
+            controlBar
         }
+        .frame(maxWidth: isWide ? 560 : .infinity)
+        .padding(.horizontal, 12)
+        .padding(.bottom, 8)
+    }
+
+    // MARK: Toolbar
+
+    /// One glass bar: touch mode on the left, the tools on the right (filled in the accent color while open).
+    private var controlBar: some View {
+        HStack(spacing: 6) {
+            ModeSwitch(mode: $mode, height: Self.controlHeight)
+            Spacer(minLength: 0)
+            if isZoomed {
+                barButton("Fit to Screen", systemImage: "arrow.down.right.and.arrow.up.left.rectangle", isOn: false) { controller.fit() }
+                    .transition(.scale.combined(with: .opacity))
+            }
+            barButton(showsTrackpad ? "Hide Trackpad" : "Trackpad", systemImage: "hand.point.up.left.fill", isOn: showsTrackpad) {
+                showsTrackpad.toggle()
+            }
+            barButton(isTyping ? "Hide Keyboard" : "Keyboard", systemImage: isTyping ? "keyboard.chevron.compact.down.fill" : "keyboard",
+                      isOn: isTyping) {
+                isTyping.toggle()
+            }
+            moreMenu
+        }
+        .padding(4)
+        .frame(maxWidth: isWide ? 520 : .infinity)
+        .glassEffect(.regular, in: .capsule)
         .animation(.snappy, value: isZoomed)
     }
 
+    private var moreMenu: some View {
+        Menu {
+            Section {
+                Button("Zoom In", systemImage: "plus.magnifyingglass") { controller.zoomIn() }
+                Button("Zoom Out", systemImage: "minus.magnifyingglass") { controller.zoomOut() }
+                Button("Fit to Screen", systemImage: "rectangle.arrowtriangle.2.inward") { controller.fit() }
+            }
+            if model.displays.count > 1 {
+                Section("Display") {
+                    ForEach(model.displays) { display in
+                        Button {
+                            model.select(display)
+                        } label: {
+                            if display.id == model.currentDisplay?.id {
+                                Label(display.name, systemImage: "checkmark")
+                            } else {
+                                Text(display.name)
+                            }
+                        }
+                    }
+                }
+            }
+            Section {
+                Button(model.isPausedByUser ? "Resume Viewing" : "Pause Viewing",
+                       systemImage: model.isPausedByUser ? "play.fill" : "pause.fill") { model.togglePause() }
+                Toggle("Stream Details", systemImage: "chart.bar.xaxis", isOn: $showsStats)
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.headline)
+                .frame(width: Self.controlHeight, height: Self.controlHeight)
+                .contentShape(.circle)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("More viewer options")
+    }
+
     private func barButton(_ title: String, systemImage: String, isOn: Bool, action: @escaping () -> Void) -> some View {
-        Button(title, systemImage: systemImage, action: action)
-            .labelStyle(.iconOnly)
-            .font(.headline)
-            .frame(width: Self.controlHeight, height: Self.controlHeight)
-            .foregroundStyle(isOn ? .white : .primary)
-            .glassEffect(isOn ? .regular.tint(.accentColor).interactive() : .regular.interactive(), in: .circle)
-            .sensoryFeedback(.selection, trigger: isOn)
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.headline)
+                .contentTransition(.symbolEffect(.replace))
+                .foregroundStyle(isOn ? .white : .primary)
+                .frame(width: Self.controlHeight, height: Self.controlHeight)
+                .background {
+                    Circle().fill(Color.accentColor).opacity(isOn ? 1 : 0)
+                }
+                .contentShape(.circle)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+        .sensoryFeedback(.selection, trigger: isOn)
     }
 
-    private var trackpadPanel: some View {
-        ZStack {
-            TrackpadSurface(speed: speed, naturalScrolling: naturalScrolling, haptics: haptics, swipeBetweenPages: false,
-                            isDragging: $isDragging) { client.send($0) }
-            if !isDragging {
-                Text("Trackpad").font(.caption.weight(.medium)).foregroundStyle(.tertiary).allowsHitTesting(false)
+    // MARK: Tools
+
+    /// The Trackpad tab's surface and click buttons, sized to the space the screen leaves.
+    private var trackpadTool: some View {
+        VStack(spacing: Self.spacing) {
+            ZStack {
+                TrackpadSurface(speed: speed, naturalScrolling: naturalScrolling, haptics: haptics, swipeBetweenPages: false,
+                                isDragging: $isDragging) { client.send($0) }
+                TrackpadHints(compact: true, isDragging: isDragging)
+                    .allowsHitTesting(false)
+            }
+            .frame(maxWidth: .infinity, minHeight: 120, maxHeight: .infinity)
+            .glassEffect(.regular.tint(isDragging ? Color.accentColor.opacity(0.25) : .clear), in: .rect(cornerRadius: Self.surfaceRadius))
+            .animation(.smooth, value: isDragging)
+
+            GlassEffectContainer(spacing: Self.spacing) {
+                HStack(spacing: Self.spacing) {
+                    ClickButton(title: "Left Click", button: .left, height: 52)
+                    ClickButton(title: "Right Click", button: .right, height: 52)
+                }
             }
         }
-        .frame(height: 170)
-        .glassEffect(.regular.tint(isDragging ? Color.accentColor.opacity(0.2) : .clear), in: .rect(cornerRadius: 26))
     }
 
-    private var typingStrip: some View {
-        HStack(spacing: 10) {
-            TypingPreview(text: typed, isTyping: isTyping, placeholder: "Type to send keys to your Mac")
-                .frame(minHeight: 0)
-                .lineLimit(1)
-            if !typed.isEmpty {
-                Button("Clear", systemImage: "xmark.circle.fill") { typed = "" }
-                    .labelStyle(.iconOnly)
+    /// What you type and the keys the iOS keyboard lacks. It sits right above the keyboard, under the screen.
+    private var keyboardTool: some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 10) {
+                Image(systemName: "keyboard.fill")
+                    .font(.subheadline)
+                    .foregroundStyle(Color.accentColor)
+                TypingPreview(text: typed, isTyping: isTyping, placeholder: "Type to send keys to your Mac", minHeight: 0)
+                    .lineLimit(1)
+                if !typed.isEmpty {
+                    // Clears only this preview; nothing is deleted on the Mac.
+                    Button("Clear", systemImage: "xmark.circle.fill") { typed = "" }
+                        .labelStyle(.iconOnly)
+                        .foregroundStyle(.secondary)
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Clear typed text preview")
+                        .transition(.scale.combined(with: .opacity))
+                }
+            }
+            .font(.callout)
+            .padding(.horizontal, 16)
+            .frame(height: 44)
+            .glassEffect(.regular, in: .capsule)
+            .contentShape(.capsule)
+            .onTapGesture { isTyping = true }
+            .animation(.snappy, value: typed.isEmpty)
+
+            WindowKeyRow(modifiers: $modifiers)
+        }
+    }
+}
+
+/// Sizes its one subview to the largest rectangle of the given shape that fits, or to all of the space offered
+/// when `fills` is on (full screen). Unlike `.aspectRatio`, switching between the two keeps the subview's identity.
+private struct AspectFitLayout: Layout {
+    var aspect: CGFloat
+    var fills: Bool
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let ratio = max(aspect, 0.1)
+        switch (proposal.width, proposal.height) {
+        case let (width?, height?):
+            if fills { return CGSize(width: width, height: height) }
+            let fitWidth = min(width, height * ratio)
+            return CGSize(width: fitWidth, height: fitWidth / ratio)
+        case let (width?, nil):
+            return CGSize(width: width, height: width / ratio)
+        case let (nil, height?):
+            return CGSize(width: height * ratio, height: height)
+        case (nil, nil):
+            return CGSize(width: 320, height: 320 / ratio)
+        }
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for subview in subviews {
+            subview.place(at: CGPoint(x: bounds.midX, y: bounds.midY), anchor: .center,
+                          proposal: ProposedViewSize(width: bounds.width, height: bounds.height))
+        }
+    }
+}
+
+/// Shown under the screen while no tool is open: the two tools as large targets, and what touch does right now.
+private struct ToolShelf: View {
+    let mode: WindowInteractionMode
+    let openTrackpad: () -> Void
+    let openKeyboard: () -> Void
+
+    var body: some View {
+        VStack(spacing: 10) {
+            GlassEffectContainer(spacing: 12) {
+                HStack(spacing: 12) {
+                    ToolTile(title: "Trackpad", subtitle: "Move, click and scroll",
+                             systemImage: "hand.point.up.left.fill", action: openTrackpad)
+                    ToolTile(title: "Keyboard", subtitle: "Type into the focused app",
+                             systemImage: "keyboard", action: openKeyboard)
+                }
+            }
+            .frame(maxHeight: .infinity)
+            hint
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    private var hint: some View {
+        Label(mode == .view ? "Pinch to zoom · Double-tap to zoom in · Drag to pan"
+                            : "Tap to click · Touch and hold to right-click · Drag to point",
+              systemImage: mode == .view ? "hand.pinch" : "cursorarrow.click.2")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
+            .contentTransition(.opacity)
+            .animation(.smooth, value: mode)
+            .frame(maxWidth: .infinity)
+    }
+}
+
+private struct ToolTile: View {
+    let title: String
+    let subtitle: String
+    let systemImage: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 8) {
+                Image(systemName: systemImage)
+                    .font(.system(size: 30, weight: .medium))
+                    .foregroundStyle(Color.accentColor)
+                    .frame(height: 36)
+                Text(title).font(.headline)
+                Text(subtitle)
+                    .font(.caption)
                     .foregroundStyle(.secondary)
-                    .buttonStyle(.plain)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, minHeight: 80, maxHeight: .infinity)
+            .contentShape(.rect(cornerRadius: 28))
+        }
+        .buttonStyle(.plain)
+        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 28))
+        .accessibilityHint(subtitle)
+    }
+}
+
+/// The keys an iOS keyboard doesn't have: latching modifiers (they apply to the next key, then release),
+/// Escape, Tab, the arrows, Delete and Return. Two rows when there's room, otherwise one row that scrolls sideways.
+private struct WindowKeyRow: View {
+    @Environment(RemoteClient.self) private var client
+    @AppStorage(RemoteSettings.haptics) private var haptics = true
+    @Binding var modifiers: KeyModifiers
+    @State private var taps = 0
+
+    private enum Key {
+        case modifier(KeyModifiers)
+        case code(UInt16)
+    }
+
+    private struct Item: Identifiable {
+        let name: String
+        let label: KeyLabel
+        let key: Key
+        var id: String { name }
+    }
+
+    private enum KeyLabel {
+        case symbol(String)
+        case text(String)
+    }
+
+    private let top: [Item] = [
+        Item(name: "Command", label: .symbol("command"), key: .modifier(.command)),
+        Item(name: "Option", label: .symbol("option"), key: .modifier(.option)),
+        Item(name: "Control", label: .symbol("control"), key: .modifier(.control)),
+        Item(name: "Shift", label: .symbol("shift"), key: .modifier(.shift)),
+        Item(name: "Escape", label: .text("esc"), key: .code(MacKeyCode.escape)),
+        Item(name: "Tab", label: .symbol("arrow.right.to.line"), key: .code(MacKeyCode.tab)),
+    ]
+    private let bottom: [Item] = [
+        Item(name: "Left", label: .symbol("arrow.left"), key: .code(MacKeyCode.leftArrow)),
+        Item(name: "Up", label: .symbol("arrow.up"), key: .code(MacKeyCode.upArrow)),
+        Item(name: "Down", label: .symbol("arrow.down"), key: .code(MacKeyCode.downArrow)),
+        Item(name: "Right", label: .symbol("arrow.right"), key: .code(MacKeyCode.rightArrow)),
+        Item(name: "Delete", label: .symbol("delete.left"), key: .code(MacKeyCode.delete)),
+        Item(name: "Return", label: .symbol("return"), key: .code(MacKeyCode.returnKey)),
+    ]
+
+    var body: some View {
+        GlassEffectContainer(spacing: 6) {
+            ViewThatFits(in: .vertical) {
+                VStack(spacing: 8) {
+                    row(top, flexible: true)
+                    row(bottom, flexible: true)
+                }
+                ScrollView(.horizontal) {
+                    row(top + bottom, flexible: false)
+                }
+                .scrollIndicators(.hidden)
+                .scrollClipDisabled()
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .glassEffect(.regular, in: .rect(cornerRadius: 18))
+        .sensoryFeedback(.impact(weight: .light), trigger: taps) { _, _ in haptics }
+    }
+
+    private func row(_ items: [Item], flexible: Bool) -> some View {
+        HStack(spacing: 6) {
+            ForEach(items) { item in
+                key(item, flexible: flexible)
+            }
+        }
+    }
+
+    private func key(_ item: Item, flexible: Bool) -> some View {
+        let isOn: Bool = if case .modifier(let modifier) = item.key { modifiers.contains(modifier) } else { false }
+        return Button {
+            switch item.key {
+            case .modifier(let modifier):
+                if isOn { modifiers.remove(modifier) } else { modifiers.insert(modifier) }
+            case .code(let code):
+                taps += 1
+                client.send(.key(code: code, modifiers: modifiers))
+                modifiers = []
+            }
+        } label: {
+            Group {
+                switch item.label {
+                case .symbol(let name): Image(systemName: name).font(.body.weight(.semibold))
+                case .text(let text): Text(text).font(.subheadline.weight(.semibold))
+                }
+            }
+            .frame(minWidth: 44, maxWidth: flexible ? .infinity : 50, minHeight: 44)
+            .contentShape(.rect(cornerRadius: 14))
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(isOn ? .white : .primary)
+        .glassEffect(isOn ? .regular.tint(.accentColor).interactive() : .regular.interactive(), in: .rect(cornerRadius: 14))
+        .sensoryFeedback(.selection, trigger: isOn)
+        .accessibilityLabel(item.name)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 
@@ -523,7 +857,7 @@ struct Sparkline: View {
     }
 }
 
-/// View / Control switch: a glass capsule the same height as the round buttons next to it.
+/// View / Control switch: a capsule track inside the toolbar, the same height as the round buttons next to it.
 private struct ModeSwitch: View {
     @Binding var mode: WindowInteractionMode
     let height: CGFloat
@@ -536,7 +870,7 @@ private struct ModeSwitch: View {
         }
         .padding(3)
         .frame(height: height)
-        .glassEffect(.regular.interactive(), in: .capsule)
+        .background(.primary.opacity(0.07), in: .capsule)
         .sensoryFeedback(.selection, trigger: mode)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Touch mode")

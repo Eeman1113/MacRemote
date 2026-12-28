@@ -10,6 +10,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Preview
 - `v0.4.0-tailscale` pre-release (2026-12-21) from the `tailscale` branch: control your Mac from anywhere over Tailscale. The Mac listens on fixed port 52555 and shows a **Connect from Anywhere** menu section; the phones gain **Macs › Add Mac by Address**. Still end-to-end encrypted and paired. Not yet merged into `main`.
 
+## [0.5.1] - 2026-12-28
+
+### Changed
+- **Window (iPhone):** a split layout like the Trackpad tab. The Mac's screen sits right under the top bar, and the tool you pick fills the space below: big Trackpad and Keyboard tiles when nothing is open, the full trackpad with Left and Right Click, or the keyboard.
+- **Window (iPhone):** the keyboard no longer covers the Mac's screen. The screen, the typing field and two rows of keys (modifiers, esc, tab, arrows, delete, return) all sit above the iPhone keyboard.
+- **Window (iPhone):** one glass toolbar for View/Control, Fit, Trackpad, Keyboard and more, with clear selected states. In Control mode the screen gets an accent outline.
+
+### Fixed
+- **iPhone:** the app no longer crashes when you close it after using Window (iOS reported a crash on close).
+
+The Mac and Android apps are unchanged from 0.5.0.
+
 ## [0.5.0] - 2026-12-24
 
 ### Added
