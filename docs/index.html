@@ -34,7 +34,7 @@
   "url": "https://eeman1113.github.io/MacRemote/",
   "applicationCategory": "UtilitiesApplication",
   "operatingSystem": "macOS 15, iOS 26.1, Android 8",
-  "softwareVersion": "0.5.1",
+  "softwareVersion": "0.5.2",
   "offers": {
     "@type": "Offer",
     "price": "0",
@@ -57,6 +57,7 @@
     "Media remote with now playing for Spotify, Apple Music and YouTube",
     "Keyboard with modifier keys and shortcuts",
     "Volume, brightness, lock, sleep and app launcher",
+    "App menus: touch and hold an app for its browser tabs, New Tab, New Window, Hide and Quit",
     "Pairing with a 6-digit code and end-to-end encryption",
     "Local network only: no account, no cloud",
     "Connection setting that keeps AirDrop working"
@@ -70,7 +71,9 @@
     "https://eeman1113.github.io/MacRemote/assets/window/window-hero.jpg",
     "https://eeman1113.github.io/MacRemote/assets/window/window-zoom.jpg",
     "https://eeman1113.github.io/MacRemote/assets/window/window-split.jpg",
-    "https://eeman1113.github.io/MacRemote/assets/window/window-displays.jpg"
+    "https://eeman1113.github.io/MacRemote/assets/window/window-displays.jpg",
+    "https://eeman1113.github.io/MacRemote/assets/appmenus/appmenus-hero.jpg",
+    "https://eeman1113.github.io/MacRemote/assets/appmenus/appmenus-browsers.jpg"
   ],
   "image": "https://eeman1113.github.io/MacRemote/assets/icon-512.png",
   "author": {
@@ -255,7 +258,7 @@
       <a class="btn ghost" href="https://github.com/Eeman1113/MacRemote/releases/latest/download/MacRemote.apk">Get the Android app</a>
       <a class="btn ghost" href="#download">Install on iPhone</a>
     </div>
-    <p class="hero-note">Version <span data-latest-version>0.5.1</span> · macOS 15 Sequoia or newer (Intel and Apple Silicon) · iOS 26.1+ · Android 8+</p>
+    <p class="hero-note">Version <span data-latest-version>0.5.2</span> · macOS 15 Sequoia or newer (Intel and Apple Silicon) · iOS 26.1+ · Android 8+</p>
     <img class="hero-img" src="assets/hero.jpg" width="1600" height="820" fetchpriority="high" alt="Five MacRemote phone screens side by side: Media, Trackpad, Keyboard, Controls and Macs tabs, dark interface with a purple and blue gradient">
   </div>
 </section>
@@ -326,6 +329,28 @@
   </div>
 </section>
 
+<section id="app-menus">
+  <div class="wrap">
+    <p class="eyebrow">New in 0.5.2: App menus</p>
+    <h2>Long-press any app to jump to a tab, open a new one, or quit</h2>
+    <p class="lead">In Controls, tap an app to open or switch to it. Touch and hold it for a menu your Mac builds for that app, on iPhone and Android.</p>
+    <figure class="wide-figure"><img src="assets/appmenus/appmenus-hero.jpg" width="1600" height="900" loading="lazy" decoding="async" alt="MacRemote Controls tab on an iPhone with the app menu for Chrome open: tabs grouped by window with the current tab checked, then New Tab, New Window, New Incognito Window, Hide and Quit Chrome"></figure>
+    <div class="grid three" style="margin-top:28px">
+      <div class="card"><h3>Your browser tabs</h3><p>Chrome, Brave, Edge, Vivaldi and Safari list their open tabs, grouped by window, with the current one checked. Tap a tab to bring its window to the front and select it.</p></div>
+      <div class="card"><h3>New tab or window</h3><p>New Tab, New Window and the browser&#x27;s own private window: New Incognito Window in Chrome, New InPrivate Window in Edge, New Private Window in Safari.</p></div>
+      <div class="card"><h3>Any other app</h3><p>Switch To, New Window, Hide and Quit. Quit asks you first and is a normal quit, so the app can still ask about unsaved work. Nothing is ever force-quit.</p></div>
+    </div>
+  </div>
+  <div class="wrap"><div class="shots">
+<figure><img src="assets/screenshots/appmenus-chrome.jpg" width="603" height="1311" loading="lazy" decoding="async" alt="Chrome&#x27;s app menu: tabs in two windows, New Tab, New Window, New Incognito Window, Hide and Quit Chrome"><figcaption>Chrome</figcaption></figure>
+<figure><img src="assets/screenshots/appmenus-safari.jpg" width="603" height="1311" loading="lazy" decoding="async" alt="Safari&#x27;s app menu: open tabs, New Tab, New Window, New Private Window, Hide and Quit Safari"><figcaption>Safari</figcaption></figure>
+<figure><img src="assets/screenshots/appmenus-app.jpg" width="603" height="1311" loading="lazy" decoding="async" alt="The app menu for Notes over the Controls tab: Switch To, New Window, Hide and Quit Notes"><figcaption>Any app</figcaption></figure>
+  </div></div>
+  <div class="wrap">
+    <p class="small muted">App menus need MacRemote Host 0.5.2 or newer. Listing tabs uses the macOS <strong>Automation</strong> permission, the same one YouTube now playing uses. The phone only sends the ID of an entry the Mac gave it, and the Mac never runs anything from the phone as a script.</p>
+  </div>
+</section>
+
 <section id="screenshots">
   <div class="wrap center">
     <p class="eyebrow">Screenshots</p>
@@ -370,6 +395,7 @@
         <li>Brightness (best-effort; usually not on external displays)</li>
         <li>Lock, sleep and display off</li>
         <li>Launch or switch to apps from your allowlist</li>
+        <li><span class="tag-new">New</span> Touch and hold an app for its menu: browser tabs, New Tab, New Window, Hide, Quit</li>
       </ul></div>
       <div class="card"><h3>Window <span class="tag-new">New</span></h3><ul>
         <li>Your Mac&#x27;s screen, live on the phone</li>
@@ -406,7 +432,12 @@
     <h2>Feature log</h2>
     <p class="lead">Every release, newest first.</p>
     <ol class="timeline">
-      <li class="latest"><div class="tl-head"><h3>0.5.1</h3><time datetime="2026-12-28">December 28, 2026</time><span class="tag-new">Latest</span></div><ul>
+      <li class="latest"><div class="tl-head"><h3>0.5.2</h3><time datetime="2026-12-29">December 29, 2026</time><span class="tag-new">Latest</span></div><ul>
+        <li><strong>App menus in Controls:</strong> touch and hold an app for a menu your Mac builds. Chrome, Brave, Edge, Vivaldi and Safari list their tabs by window (the current one checked); tap one to jump to it.</li>
+        <li><strong>New Tab, New Window and New Incognito Window</strong> in Chrome; New Tab, New Window and New Private Window in Safari.</li>
+        <li><strong>Any other app:</strong> Switch To, New Window, Hide and Quit. Quit asks you first.</li>
+      </ul></li>
+      <li><div class="tl-head"><h3>0.5.1</h3><time datetime="2026-12-28">December 28, 2026</time></div><ul>
         <li><strong>Window on iPhone:</strong> a split layout like the Trackpad tab. The Mac&#x27;s screen sits on top and the trackpad or keyboard fills the space below.</li>
         <li><strong>The keyboard no longer covers the Mac&#x27;s screen</strong> in Window.</li>
         <li><strong>Fixed:</strong> the iPhone app no longer crashes when you close it after using Window.</li>

@@ -596,6 +596,9 @@ final class RemoteClient {
     /// Asks the Mac for an app's long-press menu; the answer lands in `appActions`.
     func requestAppActions(for bundleID: String) {
         appActions = nil
+        #if DEBUG
+        if isDemo { appActions = Self.demoAppActions(for: bundleID, apps: apps); return }
+        #endif
         guard supportsAppActions, let connection else { return }
         let request = AppActionsRequest(bundleID: bundleID)
         appActionsRequestID = request.requestID
@@ -774,16 +777,78 @@ extension RemoteClient {
                                artist: "Neon Coast", album: "Late Summer", isPlaying: true,
                                position: 97, duration: 243, canSeek: true, artworkID: "demo")
         hostState = HostState(hostName: name, volume: 0.62, isMuted: false, nowPlaying: track,
-                              frontmostBundleID: "com.spotify.client", permissions: HostPermissions(canPostEvents: true))
+                              frontmostBundleID: "com.spotify.client", permissions: HostPermissions(canPostEvents: true),
+                              features: [HostFeature.appActions])
         artwork = ("demo", Self.demoArtwork())
         apps = [
-            AppInfo(bundleID: "com.spotify.client", name: "Spotify", isRunning: true, canLaunch: true, icon: Self.demoIcon("music.note", .systemGreen)),
+            AppInfo(bundleID: "com.google.Chrome", name: "Chrome", isRunning: true, canLaunch: true, icon: Self.demoChromeIcon()),
             AppInfo(bundleID: "com.apple.Safari", name: "Safari", isRunning: true, canLaunch: true, icon: Self.demoIcon("safari.fill", .systemBlue)),
+            AppInfo(bundleID: "com.spotify.client", name: "Spotify", isRunning: true, canLaunch: true, icon: Self.demoIcon("music.note", .systemGreen)),
+            AppInfo(bundleID: "com.apple.Notes", name: "Notes", isRunning: true, canLaunch: true, icon: Self.demoIcon("note.text", .systemYellow)),
             AppInfo(bundleID: "com.apple.Music", name: "Music", isRunning: false, canLaunch: true, icon: Self.demoIcon("music.quarternote.3", .systemPink)),
             AppInfo(bundleID: "com.apple.TV", name: "TV", isRunning: false, canLaunch: true, icon: Self.demoIcon("tv.fill", .darkGray)),
             AppInfo(bundleID: "com.apple.Keynote", name: "Keynote", isRunning: false, canLaunch: true, icon: Self.demoIcon("play.rectangle.fill", .systemIndigo)),
             AppInfo(bundleID: "us.zoom.xos", name: "Zoom", isRunning: false, canLaunch: true, icon: Self.demoIcon("video.fill", .systemTeal)),
         ]
+    }
+
+    /// A simple Chrome-style mark (three wedges around a blue centre) for the demo grid.
+    private static func demoChromeIcon() -> Data? {
+        let size = CGSize(width: 96, height: 96)
+        return UIGraphicsImageRenderer(size: size).image { _ in
+            let rect = CGRect(origin: .zero, size: size)
+            UIColor(white: 0.96, alpha: 1).setFill()
+            UIBezierPath(roundedRect: rect, cornerRadius: 22).fill()
+            let center = CGPoint(x: 48, y: 48), radius: CGFloat = 34
+            let wedges: [(UIColor, CGFloat, CGFloat)] = [
+                (UIColor(red: 0.86, green: 0.27, blue: 0.22, alpha: 1), -150, -30),
+                (UIColor(red: 0.99, green: 0.80, blue: 0.18, alpha: 1), -30, 90),
+                (UIColor(red: 0.12, green: 0.62, blue: 0.33, alpha: 1), 90, 210),
+            ]
+            for (color, start, end) in wedges {
+                let path = UIBezierPath()
+                path.move(to: center)
+                path.addArc(withCenter: center, radius: radius, startAngle: start * .pi / 180, endAngle: end * .pi / 180, clockwise: true)
+                path.close()
+                color.setFill()
+                path.fill()
+            }
+            UIColor.white.setFill()
+            UIBezierPath(ovalIn: CGRect(x: 48 - 16, y: 48 - 16, width: 32, height: 32)).fill()
+            UIColor(red: 0.10, green: 0.45, blue: 0.91, alpha: 1).setFill()
+            UIBezierPath(ovalIn: CGRect(x: 48 - 12.5, y: 48 - 12.5, width: 25, height: 25)).fill()
+        }.pngData()
+    }
+
+    /// Sample long-press menus built by the same `AppActionMenu.build` the Mac uses. Made-up tabs, never real ones.
+    fileprivate static func demoAppActions(for bundleID: String, apps: [AppInfo]) -> AppActions {
+        let app = apps.first { $0.bundleID == bundleID }
+        let name = app?.name ?? "App"
+        var privateTitle: String?
+        var tabs: [BrowserTab]?
+        switch bundleID {
+        case "com.google.Chrome":
+            privateTitle = "New Incognito Window"
+            tabs = [
+                BrowserTab(windowID: 1_204_118, index: 1, title: "MacRemote on GitHub", url: "https://github.com/Eeman1113/MacRemote", isActive: true),
+                BrowserTab(windowID: 1_204_118, index: 2, title: "Weather - 7 day forecast", url: "https://weather.com/forecast", isActive: false),
+                BrowserTab(windowID: 1_204_118, index: 3, title: "Inbox", url: "https://mail.google.com/mail/u/0/", isActive: false),
+                BrowserTab(windowID: 1_204_131, index: 1, title: "Lo-fi beats - YouTube", url: "https://www.youtube.com/watch", isActive: true),
+                BrowserTab(windowID: 1_204_131, index: 2, title: "Easy weeknight pasta recipes", url: "https://www.bbcgoodfood.com/recipes", isActive: false),
+            ]
+        case "com.apple.Safari":
+            privateTitle = "New Private Window"
+            tabs = [
+                BrowserTab(windowID: 4021, index: 1, title: "Swift.org - Documentation", url: "https://www.swift.org/documentation/", isActive: false),
+                BrowserTab(windowID: 4021, index: 2, title: "Weekend trip ideas", url: "https://www.lonelyplanet.com/articles", isActive: true),
+                BrowserTab(windowID: 4021, index: 3, title: "Apple Developer News", url: "https://developer.apple.com/news/", isActive: false),
+                BrowserTab(windowID: 4021, index: 4, title: "Hacker News", url: "https://news.ycombinator.com/", isActive: false),
+            ]
+        default:
+            break
+        }
+        return AppActionMenu.build(requestID: UUID(), bundleID: bundleID, appName: name, isRunning: app?.isRunning ?? true,
+                                   canLaunch: app?.canLaunch ?? true, privateWindowTitle: privateTitle, tabs: tabs)
     }
 }
 #endif

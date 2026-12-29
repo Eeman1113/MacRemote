@@ -83,6 +83,8 @@ Lying in bed with a movie on your MacBook? Laptop plugged into the TV across the
 **Permission.** Window needs the macOS **Screen & System Audio Recording** permission for MacRemote Host. It's separate from Accessibility, only Window uses it, and the Mac asks for it the first time you open Window. See [A5](#a5-optional-allow-screen-recording-for-window). Window also needs MacRemote Host 0.5.0 or newer on the Mac.
 
 ## App menus in Controls
+<img src="docs/assets/appmenus/appmenus-hero.jpg" width="900" alt="MacRemote Controls tab on an iPhone with the app menu for Chrome open: tabs grouped by window with the current one checked, then New Tab, New Window, New Incognito Window, Hide and Quit Chrome" />
+
 In **Controls › Apps**, tap an app to open or switch to it. **Touch and hold** it for a menu the Mac builds for that app:
 
 - **Chrome, Brave, Edge, Vivaldi, Chromium and Safari:** your open tabs, grouped by window, with the current one checked (up to 50). Tap a tab to bring its window to the front and select it. Below the tabs: **New Tab**, **New Window** and the browser's own private window (**New Incognito Window** in Chrome, **New InPrivate Window** in Edge, **New Private Window** in Safari, Brave and Vivaldi). Arc gets New Tab, New Window and New Private Window.

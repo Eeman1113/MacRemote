@@ -118,6 +118,14 @@ private struct AppGrid: View {
             .sheet(item: $menuApp) { app in
                 AppActionsSheet(app: app)
             }
+            #if DEBUG
+            // Screenshot hook (Debug only): `-ScreenshotAppActions <bundle ID>` opens that app's menu at launch.
+            .task {
+                guard let bundleID = UserDefaults.standard.string(forKey: "ScreenshotAppActions"), menuApp == nil else { return }
+                try? await Task.sleep(for: .seconds(0.6))
+                menuApp = client.apps.first { $0.bundleID == bundleID }
+            }
+            #endif
         }
     }
 }
@@ -208,6 +216,13 @@ private struct AppActionsSheet: View {
     @State private var confirming: AppAction?
     @State private var timedOut = false
     @State private var runs = 0
+    @State private var detent: PresentationDetent = {
+        #if DEBUG
+        // Screenshot hook (Debug only): `-ScreenshotSheetDetent large` opens the menu full height.
+        if UserDefaults.standard.string(forKey: "ScreenshotSheetDetent") == "large" { return .large }
+        #endif
+        return .medium
+    }()
 
     private var menu: AppActions? {
         guard let menu = client.appActions, menu.bundleID == app.bundleID else { return nil }
@@ -260,7 +275,7 @@ private struct AppActionsSheet: View {
             }
             .navigationBarTitleDisplayMode(.inline)
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.medium, .large], selection: $detent)
         .sensoryFeedback(.impact(weight: .light), trigger: runs) { _, _ in haptics }
         .task {
             client.requestAppActions(for: app.bundleID)
