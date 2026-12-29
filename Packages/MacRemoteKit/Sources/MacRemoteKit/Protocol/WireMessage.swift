@@ -47,6 +47,10 @@ public enum WireMessage: Equatable, Sendable {
     case fileCancel(FileCancel)
     /// Send to Mac, Mac → phone. Only sent in reply to the phone's file messages.
     case fileEvent(FileEvent)
+    /// App actions, phone → Mac. Only sent to hosts that list `HostFeature.appActions`.
+    case appActionsRequest(AppActionsRequest)
+    /// App actions, Mac → phone. Only sent in reply to `appActionsRequest`.
+    case appActions(AppActions)
 }
 
 extension WireMessage: Codable {
@@ -70,6 +74,8 @@ extension WireMessage: Codable {
         case "fileEnd": self = .fileEnd(try c.decode(FileEnd.self, forKey: .body))
         case "fileCancel": self = .fileCancel(try c.decode(FileCancel.self, forKey: .body))
         case "fileEvent": self = .fileEvent(try c.decode(FileEvent.self, forKey: .body))
+        case "appActionsRequest": self = .appActionsRequest(try c.decode(AppActionsRequest.self, forKey: .body))
+        case "appActions": self = .appActions(try c.decode(AppActions.self, forKey: .body))
         case let other:
             throw DecodingError.dataCorruptedError(forKey: .type, in: c, debugDescription: "Unknown message \(other)")
         }
@@ -93,6 +99,8 @@ extension WireMessage: Codable {
         case .fileEnd(let v): try c.encode("fileEnd", forKey: .type); try c.encode(v, forKey: .body)
         case .fileCancel(let v): try c.encode("fileCancel", forKey: .type); try c.encode(v, forKey: .body)
         case .fileEvent(let v): try c.encode("fileEvent", forKey: .type); try c.encode(v, forKey: .body)
+        case .appActionsRequest(let v): try c.encode("appActionsRequest", forKey: .type); try c.encode(v, forKey: .body)
+        case .appActions(let v): try c.encode("appActions", forKey: .type); try c.encode(v, forKey: .body)
         }
     }
 }

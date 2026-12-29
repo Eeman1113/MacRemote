@@ -13,6 +13,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import com.eeman1113.macremote.protocol.ClientHandshake
 import com.eeman1113.macremote.protocol.WindowClientMessage
 import com.eeman1113.macremote.window.WindowStream
+import com.eeman1113.macremote.protocol.AppActionsRequest
 import com.eeman1113.macremote.protocol.CommandEnvelope
 import com.eeman1113.macremote.protocol.PairedPeer
 import com.eeman1113.macremote.protocol.RemoteCommand
@@ -558,6 +559,10 @@ class RemoteClient(context: Context) {
             is WireMessage.FileEventMessage -> files.handle(message.event)
             is WireMessage.WindowEvent -> window.handle(message.event)
             is WireMessage.Apps -> _state.update { it.copy(apps = message.apps) }
+            is WireMessage.AppActionsMessage -> {
+                // Only the latest request counts; a slow answer for an earlier long-press is dropped.
+                if (message.actions.requestId == appActionsRequestId) _state.update { it.copy(appActions = message.actions) }
+            }
             is WireMessage.ArtworkMessage -> {
                 val bitmap = runCatching {
                     BitmapFactory.decodeByteArray(message.artwork.jpeg, 0, message.artwork.jpeg.size)
@@ -582,7 +587,7 @@ class RemoteClient(context: Context) {
             }
             is WireMessage.Pong, is WireMessage.Ping, is WireMessage.Command, is WireMessage.Window,
             is WireMessage.FileOfferMessage, is WireMessage.FileChunkMessage, is WireMessage.FileEndMessage,
-            is WireMessage.FileCancelMessage -> Unit
+            is WireMessage.FileCancelMessage, is WireMessage.AppActionsRequestMessage -> Unit
         }
     }
 
@@ -637,12 +642,31 @@ class RemoteClient(context: Context) {
         connect(target)
     }
 
+    private var appActionsRequestId: UUID? = null
+
+    /** Asks the Mac for an app's long-press menu; the answer lands in [ClientUiState.appActions]. */
+    fun requestAppActions(bundleId: String) {
+        _state.update { it.copy(appActions = null) }
+        val connection = connection ?: return
+        if (!_state.value.supportsAppActions) return
+        val request = AppActionsRequest(bundleId = bundleId)
+        appActionsRequestId = request.requestId
+        connection.send(WireMessage.AppActionsRequestMessage(request))
+    }
+
+    fun cancelAppActions() {
+        appActionsRequestId = null
+        _state.update { it.copy(appActions = null) }
+    }
+
     /** Sends a command to the connected Mac. Pointer traffic is fire-and-forget. */
     fun send(command: RemoteCommand) {
         val connection = connection ?: return
         if (phase !is Phase.Connected) return
         // Absolute pointer moves only exist on hosts with Window; older hosts would close the session.
         if (command is RemoteCommand.MovePointerTo && !supportsWindow) return
+        // Likewise app.action, which only exists alongside app actions.
+        if (command is RemoteCommand.AppAction && !_state.value.supportsAppActions) return
         val envelope = CommandEnvelope(command = command)
         if (envelope.wantsResponse) {
             if (pendingCommands.size > 64) pendingCommands.clear()
@@ -749,7 +773,8 @@ class RemoteClient(context: Context) {
         windowSupportPending = false
         filesReady = false
         files.connectionLost()
-        _state.update { it.copy(hostState = null, apps = emptyList(), artwork = null) }
+        appActionsRequestId = null
+        _state.update { it.copy(hostState = null, apps = emptyList(), artwork = null, appActions = null) }
         window.connectionLost()
     }
 

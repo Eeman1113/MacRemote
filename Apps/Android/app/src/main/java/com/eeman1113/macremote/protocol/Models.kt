@@ -48,6 +48,8 @@ sealed class RemoteCommand(val type: String) {
 
     data class LaunchApp(val bundleId: String) : RemoteCommand("app.launch")
     data class ActivateApp(val bundleId: String) : RemoteCommand("app.activate")
+    /** Runs one entry from the app's [AppActions] menu. Only send it to hosts that support `HostFeature.APP_ACTIONS`. */
+    data class AppAction(val bundleId: String, val actionId: String) : RemoteCommand("app.action")
 
     data object LockScreen : RemoteCommand("system.lock")
     data object Sleep : RemoteCommand("system.sleep")
@@ -140,6 +142,10 @@ sealed class WireMessage {
     data class FileCancelMessage(val id: UUID) : WireMessage()
     /** Send to Mac, Mac to phone. */
     data class FileEventMessage(val event: FileEvent) : WireMessage()
+    /** App actions, phone to Mac. Only sent to hosts that list `HostFeature.APP_ACTIONS`. */
+    data class AppActionsRequestMessage(val request: AppActionsRequest) : WireMessage()
+    /** App actions, Mac to phone, in reply to [AppActionsRequestMessage]. */
+    data class AppActionsMessage(val actions: AppActions) : WireMessage()
 }
 
 /** Plaintext messages before the encrypted channel exists. */

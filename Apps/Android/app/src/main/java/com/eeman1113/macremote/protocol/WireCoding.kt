@@ -124,6 +124,7 @@ object WireCoding {
             is RemoteCommand.TypeText -> put("text", command.text)
             is RemoteCommand.LaunchApp -> put("bundleID", command.bundleId)
             is RemoteCommand.ActivateApp -> put("bundleID", command.bundleId)
+            is RemoteCommand.AppAction -> { put("bundleID", command.bundleId); put("actionID", command.actionId) }
             is RemoteCommand.Brightness -> put("up", command.up)
         }
     }
@@ -154,8 +155,12 @@ object WireCoding {
             })
             is WireMessage.FileCancelMessage -> tagged("fileCancel", JSONObject().put("id", uuidString(message.id)))
             is WireMessage.FileChunkMessage -> error("handled above")
+            is WireMessage.AppActionsRequestMessage -> tagged("appActionsRequest", JSONObject().apply {
+                put("bundleID", message.request.bundleId)
+                put("requestID", uuidString(message.request.requestId))
+            })
             is WireMessage.State, is WireMessage.Apps, is WireMessage.ArtworkMessage, is WireMessage.WindowEvent,
-            is WireMessage.FileEventMessage ->
+            is WireMessage.FileEventMessage, is WireMessage.AppActionsMessage ->
                 throw IllegalArgumentException("The phone never sends ${message::class.simpleName}")
         }
         return json.toString().toByteArray(Charsets.UTF_8)
@@ -186,6 +191,8 @@ object WireCoding {
             "goodbye" -> WireMessage.Goodbye(json.getString("body"))
             "windowEvent" -> WireMessage.WindowEvent(decodeWindowHostEvent(json.getJSONObject("body")))
             "fileEvent" -> WireMessage.FileEventMessage(decodeFileEvent(json.getJSONObject("body")))
+            "appActions" -> WireMessage.AppActionsMessage(decodeAppActions(json.getJSONObject("body")))
+            "appActionsRequest" -> throw DecodingException("The Mac never sends $type")
             "fileOffer", "fileChunk", "fileEnd", "fileCancel" -> throw DecodingException("The Mac never sends $type")
             "command" -> throw DecodingException("The Mac never sends commands")
             "window" -> throw DecodingException("The Mac never sends window control messages")
@@ -404,4 +411,55 @@ object WireCoding {
         savedName = json.optStringOrNull("savedName"),
         message = json.optStringOrNull("message"),
     )
+
+    // MARK: App actions
+
+    fun encodeAppActions(actions: AppActions): JSONObject = JSONObject().apply {
+        put("requestID", uuidString(actions.requestId))
+        put("bundleID", actions.bundleId)
+        put("sections", JSONArray(actions.sections.map { section ->
+            JSONObject().apply {
+                put("title", section.title)
+                put("actions", JSONArray(section.actions.map { action ->
+                    JSONObject().apply {
+                        put("id", action.id)
+                        put("title", action.title)
+                        action.subtitle?.let { put("subtitle", it) }
+                        action.systemImage?.let { put("systemImage", it) }
+                        put("style", action.style.wire)
+                        action.isActive?.let { put("isActive", it) }
+                    }
+                }))
+            }
+        }))
+        actions.hint?.let { put("hint", it) }
+    }
+
+    fun decodeAppActions(json: JSONObject): AppActions {
+        val sections = json.getJSONArray("sections")
+        return AppActions(
+            requestId = uuid(json.getString("requestID")),
+            bundleId = json.getString("bundleID"),
+            sections = (0 until sections.length()).map { i ->
+                val section = sections.getJSONObject(i)
+                val actions = section.getJSONArray("actions")
+                AppActionSection(
+                    title = section.optString("title", ""),
+                    actions = (0 until actions.length()).map { j ->
+                        val action = actions.getJSONObject(j)
+                        AppAction(
+                            id = action.getString("id"),
+                            title = action.getString("title"),
+                            subtitle = action.optStringOrNull("subtitle"),
+                            systemImage = action.optStringOrNull("systemImage"),
+                            // A style this build doesn't know yet shows as a normal entry.
+                            style = AppActionStyle.fromWire(action.optString("style", "normal")) ?: AppActionStyle.NORMAL,
+                            isActive = action.optBoolOrNull("isActive"),
+                        )
+                    },
+                )
+            },
+            hint = json.optStringOrNull("hint"),
+        )
+    }
 }

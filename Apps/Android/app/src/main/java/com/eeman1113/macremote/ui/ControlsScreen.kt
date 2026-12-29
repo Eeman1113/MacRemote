@@ -1,6 +1,5 @@
 package com.eeman1113.macremote.ui
 
-import android.graphics.BitmapFactory
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
@@ -9,6 +8,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -42,6 +42,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,7 +51,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -186,6 +186,9 @@ private fun AppGrid() {
         return
     }
     val frontmost = state.hostState?.frontmostBundleId
+    // The app whose long-press menu is open. Older hosts don't build menus, so long-press stays a tap there.
+    var menuApp by remember { mutableStateOf<AppInfo?>(null) }
+    val supportsMenus = state.supportsAppActions
     SimpleGrid(
         items = state.apps,
         columns = 4,
@@ -193,21 +196,20 @@ private fun AppGrid() {
         verticalSpacing = 16.dp,
         key = { it.bundleId },
     ) { app ->
-        AppTile(app, isFrontmost = frontmost == app.bundleId) {
+        AppTile(app, isFrontmost = frontmost == app.bundleId, onLongClick = if (supportsMenus) ({ menuApp = app }) else null) {
             client.send(
                 if (app.isRunning) RemoteCommand.ActivateApp(app.bundleId) else RemoteCommand.LaunchApp(app.bundleId),
             )
         }
     }
+    LaunchedEffect(supportsMenus) { if (!supportsMenus) menuApp = null }
+    menuApp?.let { app -> AppActionsSheet(app, onDismiss = { menuApp = null }) }
 }
 
 @Composable
-private fun AppTile(app: AppInfo, isFrontmost: Boolean, onClick: () -> Unit) {
+private fun AppTile(app: AppInfo, isFrontmost: Boolean, onLongClick: (() -> Unit)?, onClick: () -> Unit) {
     val haptics = rememberHaptics()
-    val iconHash = app.icon?.contentHashCode()
-    val icon = remember(app.bundleId, iconHash) {
-        app.icon?.let { bytes -> BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap() }
-    }
+    val icon = rememberAppIcon(app)
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -227,10 +229,29 @@ private fun AppTile(app: AppInfo, isFrontmost: Boolean, onClick: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(interactionSource = interaction, indication = null, role = Role.Button) {
-                haptics.light()
-                onClick()
-            }
+            .then(
+                if (onLongClick != null) {
+                    Modifier.combinedClickable(
+                        interactionSource = interaction,
+                        indication = null,
+                        role = Role.Button,
+                        onLongClickLabel = "More actions",
+                        onLongClick = {
+                            haptics.light()
+                            onLongClick()
+                        },
+                        onClick = {
+                            haptics.light()
+                            onClick()
+                        },
+                    )
+                } else {
+                    Modifier.clickable(interactionSource = interaction, indication = null, role = Role.Button) {
+                        haptics.light()
+                        onClick()
+                    }
+                },
+            )
             .semantics { contentDescription = if (app.isRunning) "${app.name}, running" else app.name }
             .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

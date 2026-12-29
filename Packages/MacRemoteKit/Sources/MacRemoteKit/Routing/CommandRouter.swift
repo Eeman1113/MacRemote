@@ -30,6 +30,14 @@ import Foundation
     func activate(bundleID: String) throws(RemoteError)
 }
 
+/// Per-app menus (browser tabs, New Window, Quit…). Async because reading tabs runs AppleScript.
+@MainActor public protocol AppActionEngine: AnyObject {
+    /// The menu for one app. Never throws: problems become a shorter menu with a `hint`.
+    func actions(for request: AppActionsRequest) async -> AppActions
+    /// Runs one parsed action. Implementations must check the app (and look tabs up) again.
+    func perform(_ action: AppActionKind, bundleID: String) async throws(RemoteError)
+}
+
 @MainActor public protocol SystemEngine: AnyObject {
     func lockScreen() throws(RemoteError)
     func sleep() throws(RemoteError)
@@ -45,9 +53,12 @@ public final class CommandRouter {
     private let input: InputEngine
     private let apps: ApplicationEngine
     private let system: SystemEngine
+    private let appActions: AppActionEngine?
     private var deduplicator = CommandDeduplicator()
 
-    public init(media: MediaEngine, audio: AudioEngine, input: InputEngine, apps: ApplicationEngine, system: SystemEngine) {
+    public init(media: MediaEngine, audio: AudioEngine, input: InputEngine, apps: ApplicationEngine, system: SystemEngine,
+                appActions: AppActionEngine? = nil) {
+        self.appActions = appActions
         self.media = media
         self.audio = audio
         self.input = input
@@ -73,6 +84,34 @@ public final class CommandRouter {
         return envelope.wantsResponse ? CommandResponse(id: envelope.id, error: error) : nil
     }
 
+    /// Like `handle(_:)`, for commands that finish asynchronously (`RemoteCommand.isAsynchronous`).
+    public func handleAsync(_ envelope: CommandEnvelope) async -> CommandResponse? {
+        let error: RemoteError?
+        if deduplicator.isDuplicate(envelope.id) {
+            error = nil
+        } else {
+            do {
+                try envelope.command.validate()
+                try await dispatchAsync(envelope.command)
+                error = nil
+            } catch let caught {
+                error = caught
+            }
+        }
+        return envelope.wantsResponse ? CommandResponse(id: envelope.id, error: error) : nil
+    }
+
+    private func dispatchAsync(_ command: RemoteCommand) async throws(RemoteError) {
+        switch command {
+        case .appAction(let bundleID, let actionID):
+            guard let appActions else { throw RemoteError(.unsupported, "This Mac doesn’t support app actions.") }
+            guard let kind = AppActionKind(id: actionID) else { throw RemoteError(.invalidCommand, "Unknown app action") }
+            try await appActions.perform(kind, bundleID: bundleID)
+        default:
+            try dispatch(command)
+        }
+    }
+
     private func dispatch(_ command: RemoteCommand) throws(RemoteError) {
         switch command {
         case .playPause: try media.playPause()
@@ -91,6 +130,9 @@ public final class CommandRouter {
         case .typeText(let text): try input.type(text)
         case .launchApp(let bundleID): try apps.launch(bundleID: bundleID)
         case .activateApp(let bundleID): try apps.activate(bundleID: bundleID)
+        case .appAction:
+            // Only reachable through `handle(_:)`; hosts send asynchronous commands to `handleAsync(_:)`.
+            throw RemoteError(.unsupported, "App actions run asynchronously.")
         case .lockScreen: try system.lockScreen()
         case .sleep: try system.sleep()
         case .displaySleep: try system.displaySleep()

@@ -13,6 +13,8 @@ object HostFeature {
     const val WINDOW = "window"
     /** Send to Mac (see `FileTransferProtocol.kt`). */
     const val FILES = "files"
+    /** Long-press menus for apps (see `AppActionsProtocol.kt`). */
+    const val APP_ACTIONS = "appActions"
 }
 
 /** Window protocol version, independent of the handshake version. */

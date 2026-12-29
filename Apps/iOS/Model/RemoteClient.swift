@@ -38,6 +38,9 @@ final class RemoteClient {
     /// The Mac whose screen `window` last showed.
     @ObservationIgnored private var windowHostID: UUID?
     private(set) var apps: [AppInfo] = []
+    /// The long-press menu last asked for (app actions); nil while loading.
+    private(set) var appActions: AppActions?
+    @ObservationIgnored private var appActionsRequestID: UUID?
     private(set) var artwork: (id: String, image: UIImage)?
     private(set) var trusted: [PairedPeer] = []
     /// Macs found on the shared Wi-Fi network and over direct Wi-Fi (AWDL).
@@ -567,7 +570,10 @@ final class RemoteClient {
             userClosed = true
             closeConnection()
             phase = .failed(hostID: activeHostID, message: reason)
-        case .pong, .ping, .command, .window, .fileOffer, .fileChunk, .fileEnd, .fileCancel, .fileEvent:
+        case .appActions(let menu):
+            // Only the latest request counts; a slow answer for an earlier long-press is dropped.
+            if menu.requestID == appActionsRequestID { appActions = menu }
+        case .pong, .ping, .command, .window, .fileOffer, .fileChunk, .fileEnd, .fileCancel, .fileEvent, .appActionsRequest:
             // The iPhone app doesn't send files yet, so it never gets file events.
             break
         }
@@ -583,11 +589,32 @@ final class RemoteClient {
         connection.send(.window(message))
     }
 
+    /// Whether the connected Mac builds long-press menus for apps (older hosts would drop the session).
+    var supportsAppActions: Bool {
+        isConnected && hostState?.supports(HostFeature.appActions) == true
+    }
+
+    /// Asks the Mac for an app's long-press menu; the answer lands in `appActions`.
+    func requestAppActions(for bundleID: String) {
+        appActions = nil
+        guard supportsAppActions, let connection else { return }
+        let request = AppActionsRequest(bundleID: bundleID)
+        appActionsRequestID = request.requestID
+        connection.send(.appActionsRequest(request))
+    }
+
+    func cancelAppActions() {
+        appActionsRequestID = nil
+        appActions = nil
+    }
+
     /// Sends a command to the connected Mac. High-frequency commands are fire-and-forget.
     func send(_ command: RemoteCommand) {
         guard isConnected, let connection else { return }
         // Older hosts don't know pointer.moveTo; it only exists alongside Window.
         if case .movePointerTo = command, !supportsWindow { return }
+        // Nor app.action, which only exists alongside app actions.
+        if case .appAction = command, !supportsAppActions { return }
         let envelope = CommandEnvelope(command: command)
         if envelope.wantsResponse {
             if pendingCommands.count > 64 { pendingCommands.removeAll() }
@@ -694,6 +721,8 @@ final class RemoteClient {
         hostState = nil
         apps = []
         artwork = nil
+        appActions = nil
+        appActionsRequestID = nil
         pendingCommands.removeAll()
         windowSupportPending = false
         connectedOverDirect = nil

@@ -46,7 +46,7 @@ Lying in bed with a movie on your MacBook? Laptop plugged into the TV across the
 - 🎵 **Media remote with now playing:** title, artwork and a seek bar for **Spotify**, **Apple Music** and **YouTube** in Safari or Chrome. Play/pause/next work with any app.
 - ⌨️ **Keyboard:** type straight into the Mac's focused app, with ⌘ ⌥ ⌃ ⇧, arrows and one-tap shortcuts (copy, paste, undo, Spotlight, switch app). A preview with a blinking cursor shows what you've typed; **Clear** empties it (only on the phone).
 - 📤 **Send to Mac (Android):** share photos, videos and any files to the Mac; they land in Downloads › MacDrop. [Details](#send-photos-to-your-mac)
-- 🔊 **Controls:** volume, mute, brightness, lock, sleep, display off, and launch or switch apps.
+- 🔊 **Controls:** volume, mute, brightness, lock, sleep, display off, and launch or switch apps. Touch and hold an app for more: pick a Chrome or Safari tab, open a new tab, window or incognito window, hide or quit. [Details](#app-menus-in-controls)
 - 📱 **iPhone and Android:** both pair with the same free Mac menu-bar app. Use several phones or several Macs.
 - 🔒 **Private by design:** local network only (Bonjour), pairing with a 6-digit code, end-to-end encryption (X25519 + ChaCha20-Poly1305). No account, no server, no analytics.
 - 📶 **Keeps AirDrop working:** the **Connection** setting (iPhone and Mac) uses your Wi-Fi network first and only falls back to a direct Wi-Fi link when it has to. [Details](#connection-setting-and-airdrop)
@@ -92,6 +92,17 @@ Send photos, videos and any other files (PDFs, documents, zips, audio, APKs) fro
 - **On the Mac:** a quiet notification says what arrived ("Received 12 photos from Pixel 9"); click it to show the files in Finder. The menu bar menu lists **Recent Files**, and **Settings… › General › Receive Files from Phones** turns receiving off.
 - **Limits:** up to 100 files at a time and 500 MB per file. File names are cleaned up (no folders, hidden names or odd characters), nothing is ever overwritten (a second `photo.jpg` becomes `photo (2).jpg`), and every file is checked with SHA-256 before it appears. Received files are marked as downloaded, so macOS checks any app or script before it opens.
 - **Needs** MacRemote Host 0.6.0 or newer. With an older Mac app, the phone says "Update MacRemote Host on your Mac to receive files" and everything else keeps working. The first time a file arrives, macOS may ask whether MacRemote Host can access your Downloads folder: click **OK**. The iPhone app can't send files yet.
+
+## App menus in Controls
+In **Controls › Apps**, tap an app to open or switch to it. **Touch and hold** it for a menu the Mac builds for that app:
+
+- **Chrome, Brave, Edge, Vivaldi, Chromium and Safari:** your open tabs, grouped by window, with the current one checked (up to 50). Tap a tab to bring its window to the front and select it. Below the tabs: **New Tab**, **New Window** and the browser's own private window (**New Incognito Window** in Chrome, **New InPrivate Window** in Edge, **New Private Window** in Safari, Brave and Vivaldi). Arc gets New Tab, New Window and New Private Window.
+- **Any other running app:** **Switch To**, **New Window**, **Hide** and **Quit**. Quit asks you to confirm on the phone, and it's a normal quit, so the app can still ask about unsaved work. Nothing is ever force-quit.
+- **Apps that aren't running** (on your launch list): **Open**.
+
+Listing tabs uses the same **Automation** permission as YouTube now playing. The first time, macOS asks whether MacRemote Host may control the browser: click **OK**. If you said no, the menu says so and still offers everything except the tabs; turn it back on in System Settings › Privacy & Security › Automation › MacRemote Host. Safari's private window and Arc's actions press the app's keyboard shortcut, which needs **Accessibility**, like the keyboard.
+
+Needs MacRemote Host 0.6.1 or newer. With an older Mac app, touch and hold does nothing new and tapping works as before. The phone only ever sends the app and the ID of a menu entry the Mac gave it; the Mac checks both again and never runs anything the phone sends as a script.
 
 ## How it compares
 Prices are at the time of writing and may change.

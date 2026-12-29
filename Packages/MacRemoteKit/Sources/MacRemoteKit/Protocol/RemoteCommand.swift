@@ -77,6 +77,8 @@ public enum RemoteCommand: Equatable, Sendable {
     // Applications
     case launchApp(bundleID: String)
     case activateApp(bundleID: String)
+    /// Runs one entry from the app's `AppActions` menu. Requires `HostFeature.appActions`.
+    case appAction(bundleID: String, actionID: String)
 
     // System
     case lockScreen
@@ -103,11 +105,17 @@ public enum RemoteCommand: Equatable, Sendable {
         case .typeText: "keyboard.text"
         case .launchApp: "app.launch"
         case .activateApp: "app.activate"
+        case .appAction: "app.action"
         case .lockScreen: "system.lock"
         case .sleep: "system.sleep"
         case .displaySleep: "system.displaySleep"
         case .brightness: "system.brightness"
         }
+    }
+
+    /// Commands the host runs with `CommandRouter.handleAsync(_:)` (they may wait on AppleScript).
+    public var isAsynchronous: Bool {
+        if case .appAction = self { true } else { false }
     }
 
     /// High-frequency commands are fire-and-forget and coalesced by the sender.
@@ -121,7 +129,7 @@ public enum RemoteCommand: Equatable, Sendable {
 
 extension RemoteCommand: Codable {
     private enum Key: String, CodingKey {
-        case type, position, level, delta, muted, dx, dy, button, action, code, modifiers, text, bundleID, up, display, x, y
+        case type, position, level, delta, muted, dx, dy, button, action, code, modifiers, text, bundleID, up, display, x, y, actionID
     }
 
     public init(from decoder: Decoder) throws {
@@ -149,6 +157,8 @@ extension RemoteCommand: Codable {
         case "keyboard.text": self = .typeText(try c.decode(String.self, forKey: .text))
         case "app.launch": self = .launchApp(bundleID: try c.decode(String.self, forKey: .bundleID))
         case "app.activate": self = .activateApp(bundleID: try c.decode(String.self, forKey: .bundleID))
+        case "app.action":
+            self = .appAction(bundleID: try c.decode(String.self, forKey: .bundleID), actionID: try c.decode(String.self, forKey: .actionID))
         case "system.lock": self = .lockScreen
         case "system.sleep": self = .sleep
         case "system.displaySleep": self = .displaySleep
@@ -183,6 +193,9 @@ extension RemoteCommand: Codable {
             try c.encode(modifiers, forKey: .modifiers)
         case .typeText(let text): try c.encode(text, forKey: .text)
         case .launchApp(let bundleID), .activateApp(let bundleID): try c.encode(bundleID, forKey: .bundleID)
+        case .appAction(let bundleID, let actionID):
+            try c.encode(bundleID, forKey: .bundleID)
+            try c.encode(actionID, forKey: .actionID)
         case .brightness(let up): try c.encode(up, forKey: .up)
         }
     }
@@ -230,6 +243,9 @@ extension RemoteCommand {
             }
         case .launchApp(let bundleID), .activateApp(let bundleID):
             guard Self.isPlausibleBundleID(bundleID) else { throw RemoteError(.invalidCommand, "Invalid bundle identifier") }
+        case .appAction(let bundleID, let actionID):
+            guard Self.isPlausibleBundleID(bundleID) else { throw RemoteError(.invalidCommand, "Invalid bundle identifier") }
+            guard AppActionKind(id: actionID) != nil else { throw RemoteError(.invalidCommand, "Unknown app action") }
         default:
             break
         }

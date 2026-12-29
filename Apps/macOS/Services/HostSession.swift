@@ -20,6 +20,8 @@ final class HostSession: Identifiable {
         var windowStateChanged: (HostSession) -> Void
         /// Builds this phone's file receiver (Send to Mac) on its first file message.
         var makeFileReceiver: (HostSession) -> FileReceiver
+        /// A long-press menu request (app actions); the controller replies with `.appActions`.
+        var appActions: (HostSession, AppActionsRequest) -> Void
         var closed: (HostSession) -> Void
     }
 
@@ -130,7 +132,9 @@ final class HostSession: Identifiable {
             windowCoordinator().handle(message)
         case .fileOffer, .fileChunk, .fileEnd, .fileCancel:
             fileReceiver().handle(message)
-        case .response, .state, .apps, .artwork, .pong, .windowEvent, .fileEvent:
+        case .appActionsRequest(let request):
+            hooks.appActions(self, request)
+        case .response, .state, .apps, .artwork, .pong, .windowEvent, .fileEvent, .appActions:
             break
         }
     }
