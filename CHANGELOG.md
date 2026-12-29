@@ -10,6 +10,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Preview
 - `v0.4.0-tailscale` pre-release (2026-12-21) from the `tailscale` branch: control your Mac from anywhere over Tailscale. The Mac listens on fixed port 52555 and shows a **Connect from Anywhere** menu section; the phones gain **Macs › Add Mac by Address**. Still end-to-end encrypted and paired. Not yet merged into `main`.
 
+## [0.5.3] - 2026-12-29
+
+### Fixed
+- **Mac:** YouTube and Spotify artwork now shows on the phone reliably. If the phone disconnected while the Mac was downloading a thumbnail, that video never got one, even after reconnecting. Failed or cancelled downloads are now retried.
+
+Everything else is the same as 0.5.2.
+
 ## [0.5.2] - 2026-12-29
 
 ### Added
