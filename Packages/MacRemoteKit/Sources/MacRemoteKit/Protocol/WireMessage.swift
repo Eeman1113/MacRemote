@@ -40,6 +40,13 @@ public enum WireMessage: Equatable, Sendable {
     case window(WindowClientMessage)
     /// Window events, Mac → phone. Only sent after the phone started a stream.
     case windowEvent(WindowHostEvent)
+    /// Send to Mac, phone → Mac. Only sent to hosts that list `HostFeature.files`.
+    case fileOffer(FileOffer)
+    case fileChunk(FileChunk)
+    case fileEnd(FileEnd)
+    case fileCancel(FileCancel)
+    /// Send to Mac, Mac → phone. Only sent in reply to the phone's file messages.
+    case fileEvent(FileEvent)
 }
 
 extension WireMessage: Codable {
@@ -58,6 +65,11 @@ extension WireMessage: Codable {
         case "goodbye": self = .goodbye(reason: try c.decode(String.self, forKey: .body))
         case "window": self = .window(try c.decode(WindowClientMessage.self, forKey: .body))
         case "windowEvent": self = .windowEvent(try c.decode(WindowHostEvent.self, forKey: .body))
+        case "fileOffer": self = .fileOffer(try c.decode(FileOffer.self, forKey: .body))
+        case "fileChunk": self = .fileChunk(try c.decode(FileChunk.self, forKey: .body))
+        case "fileEnd": self = .fileEnd(try c.decode(FileEnd.self, forKey: .body))
+        case "fileCancel": self = .fileCancel(try c.decode(FileCancel.self, forKey: .body))
+        case "fileEvent": self = .fileEvent(try c.decode(FileEvent.self, forKey: .body))
         case let other:
             throw DecodingError.dataCorruptedError(forKey: .type, in: c, debugDescription: "Unknown message \(other)")
         }
@@ -76,6 +88,11 @@ extension WireMessage: Codable {
         case .goodbye(let v): try c.encode("goodbye", forKey: .type); try c.encode(v, forKey: .body)
         case .window(let v): try c.encode("window", forKey: .type); try c.encode(v, forKey: .body)
         case .windowEvent(let v): try c.encode("windowEvent", forKey: .type); try c.encode(v, forKey: .body)
+        case .fileOffer(let v): try c.encode("fileOffer", forKey: .type); try c.encode(v, forKey: .body)
+        case .fileChunk(let v): try c.encode("fileChunk", forKey: .type); try c.encode(v, forKey: .body)
+        case .fileEnd(let v): try c.encode("fileEnd", forKey: .type); try c.encode(v, forKey: .body)
+        case .fileCancel(let v): try c.encode("fileCancel", forKey: .type); try c.encode(v, forKey: .body)
+        case .fileEvent(let v): try c.encode("fileEvent", forKey: .type); try c.encode(v, forKey: .body)
         }
     }
 }

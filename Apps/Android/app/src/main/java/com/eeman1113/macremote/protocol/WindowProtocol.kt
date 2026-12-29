@@ -11,6 +11,8 @@ package com.eeman1113.macremote.protocol
 /** Optional capabilities a host advertises in `HostState.features`. */
 object HostFeature {
     const val WINDOW = "window"
+    /** Send to Mac (see `FileTransferProtocol.kt`). */
+    const val FILES = "files"
 }
 
 /** Window protocol version, independent of the handshake version. */

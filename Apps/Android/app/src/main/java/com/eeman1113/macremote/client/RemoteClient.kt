@@ -1,6 +1,7 @@
 package com.eeman1113.macremote.client
 
 import android.content.Context
+import android.net.Uri
 import android.graphics.BitmapFactory
 import android.os.Build
 import android.os.Handler
@@ -16,7 +17,11 @@ import com.eeman1113.macremote.protocol.CommandEnvelope
 import com.eeman1113.macremote.protocol.PairedPeer
 import com.eeman1113.macremote.protocol.RemoteCommand
 import com.eeman1113.macremote.protocol.SecureConnection
+import com.eeman1113.macremote.protocol.FileTransferLimits
 import com.eeman1113.macremote.protocol.WireMessage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.util.concurrent.Executors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
@@ -60,7 +65,10 @@ class RemoteClient(context: Context) {
         onChange = { discoveryChanged(it) },
         onError = { message -> _state.update { it.copy(browserError = message) } })
 
-    private var connection: SecureConnection? = null
+    /** Volatile: file chunks are sent from the transfer I/O thread. */
+    @Volatile private var connection: SecureConnection? = null
+    /** The connected Mac has said it accepts files (read from the transfer I/O thread). */
+    @Volatile private var filesReady = false
     private var handshake: ClientHandshake? = null
     private var activeHostId: UUID? = null
     private var userClosed = false
@@ -78,6 +86,9 @@ class RemoteClient(context: Context) {
 
     /** Window: the Mac's live screen, sharing this client's one session. */
     val window = WindowStream(appContext)
+
+    /** Send to Mac: photos and files going to the connected Mac. */
+    val files = FileTransferManager(mainExecutor, Executors.newSingleThreadExecutor { Thread(it, "MacRemote-files").apply { isDaemon = true } })
 
     /** The addresses the current connect() walks through, one TCP attempt each until one connects. */
     private var attemptCandidates: List<InetSocketAddress> = emptyList()
@@ -110,6 +121,23 @@ class RemoteClient(context: Context) {
         refreshHosts()
         window.send = { message -> sendWindow(message) }
         window.canSend = { supportsWindow }
+        files.send = { message ->
+            val connection = connection
+            if (connection != null && filesReady) {
+                connection.send(message)
+                true
+            } else {
+                false
+            }
+        }
+        files.onIdle = {
+            // Kept connected in the background only to finish sending.
+            if (!isForeground && connection != null) {
+                AppLog.i(TAG, "Files sent while in the background; dropping the connection")
+                closeConnection()
+                setPhase(Phase.Idle)
+            }
+        }
         AppLog.i(TAG, "Started: ${trusted.size} trusted Mac(s), last=${lastHostId ?: "none"}, " +
             "cached address for last=${lastHostId?.let { cachedAddresses(it).isNotEmpty() } ?: false}")
     }
@@ -243,6 +271,12 @@ class RemoteClient(context: Context) {
         // Keep a pairing in progress; otherwise drop the socket and reconnect on return.
         if (phase is Phase.Pairing) {
             AppLog.i(TAG, "Background: keeping the pairing in progress")
+            return
+        }
+        if (files.isBusy && phase is Phase.Connected) {
+            // Best effort: Android may still pause the app; anything unfinished resumes when it reopens.
+            AppLog.i(TAG, "Background: keeping the connection to finish sending files")
+            browser.stop()
             return
         }
         AppLog.i(TAG, "Background: phase=${phase.describe()}; dropping the connection and stopping discovery")
@@ -517,7 +551,11 @@ class RemoteClient(context: Context) {
                     windowSupportPending = false
                     if (supportsWindow) window.connectionEstablished()
                 }
+                // Only a host that lists "files" ever gets a file message (older hosts drop the session on them).
+                filesReady = _state.value.supportsFiles
+                files.hostSupport(filesReady, UPDATE_HOST_FOR_FILES)
             }
+            is WireMessage.FileEventMessage -> files.handle(message.event)
             is WireMessage.WindowEvent -> window.handle(message.event)
             is WireMessage.Apps -> _state.update { it.copy(apps = message.apps) }
             is WireMessage.ArtworkMessage -> {
@@ -542,7 +580,9 @@ class RemoteClient(context: Context) {
                 closeConnection()
                 setPhase(Phase.Failed(hostId, message.reason))
             }
-            is WireMessage.Pong, is WireMessage.Ping, is WireMessage.Command, is WireMessage.Window -> Unit
+            is WireMessage.Pong, is WireMessage.Ping, is WireMessage.Command, is WireMessage.Window,
+            is WireMessage.FileOfferMessage, is WireMessage.FileChunkMessage, is WireMessage.FileEndMessage,
+            is WireMessage.FileCancelMessage -> Unit
         }
     }
 
@@ -553,6 +593,48 @@ class RemoteClient(context: Context) {
         val connection = connection ?: return
         if (!supportsWindow) return
         connection.send(WireMessage.Window(message))
+    }
+
+    /**
+     * Send to Mac: queues shared or picked files (the first 100) and sends them as soon as a Mac that accepts
+     * files is connected, connecting to the last Mac if needed.
+     */
+    fun sendFiles(uris: List<Uri>) {
+        val unique = uris.distinct()
+        if (unique.isEmpty()) return
+        val state = _state.value
+        if (state.isConnected && state.hostState != null && !state.supportsFiles) {
+            AppLog.i(TAG, "Not sending ${unique.size} file(s): the Mac's host doesn't accept files")
+            files.showMessage(UPDATE_HOST_FOR_FILES)
+            return
+        }
+        val limit = FileTransferLimits.MAX_BATCH_COUNT
+        val note = if (unique.size > limit) "You picked ${unique.size} files. Only the first $limit are sent." else null
+        AppLog.i(TAG, "Send to Mac: ${unique.size} file(s)${if (note != null) ", sending the first $limit" else ""}")
+        scope.launch {
+            val sources = withContext(Dispatchers.IO) { unique.take(limit).mapNotNull { UriFileSource.resolve(appContext, it) } }
+            val unreadable = unique.take(limit).size - sources.size
+            val fullNote = listOfNotNull(note, if (unreadable > 0) "$unreadable couldn’t be read." else null)
+                .joinToString(" ").ifEmpty { null }
+            files.enqueue(sources, fullNote)
+            if (sources.isNotEmpty()) connectForFiles()
+        }
+    }
+
+    /** Connects to the last (or only) trusted Mac when files are waiting and nothing is connecting. */
+    private fun connectForFiles() {
+        when (phase) {
+            is Phase.Connected, is Phase.Connecting, is Phase.Pairing -> return
+            else -> Unit
+        }
+        if (connection != null || reconnectJob != null) return
+        val last = lastHostId?.takeIf { id -> trusted.any { it.id == id } }
+        val target = last ?: trusted.singleOrNull()?.id ?: trusted.firstOrNull { discovered.containsKey(it.id) }?.id
+        if (target == null) {
+            AppLog.i(TAG, "Files are waiting but no Mac is paired")
+            return
+        }
+        connect(target)
     }
 
     /** Sends a command to the connected Mac. Pointer traffic is fire-and-forget. */
@@ -665,6 +747,8 @@ class RemoteClient(context: Context) {
         connection?.close()
         pendingCommands.clear()
         windowSupportPending = false
+        filesReady = false
+        files.connectionLost()
         _state.update { it.copy(hostState = null, apps = emptyList(), artwork = null) }
         window.connectionLost()
     }
@@ -680,5 +764,6 @@ class RemoteClient(context: Context) {
     private companion object {
         const val TAG = "RemoteClient"
         const val MAX_RECONNECTS = 6
+        const val UPDATE_HOST_FOR_FILES = "Update MacRemote Host on your Mac to receive files."
     }
 }

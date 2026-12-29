@@ -45,6 +45,7 @@ Lying in bed with a movie on your MacBook? Laptop plugged into the TV across the
 - 🖐 **Trackpad with real MacBook gestures:** tap to click, two-finger right-click and scroll with momentum, pinch to zoom, swipe between pages, three-finger Mission Control, App Exposé and switching Spaces, Look Up, and drag. [All gestures](#trackpad-gestures)
 - 🎵 **Media remote with now playing:** title, artwork and a seek bar for **Spotify**, **Apple Music** and **YouTube** in Safari or Chrome. Play/pause/next work with any app.
 - ⌨️ **Keyboard:** type straight into the Mac's focused app, with ⌘ ⌥ ⌃ ⇧, arrows and one-tap shortcuts (copy, paste, undo, Spotlight, switch app). A preview with a blinking cursor shows what you've typed; **Clear** empties it (only on the phone).
+- 📤 **Send to Mac (Android):** share photos, videos and any files to the Mac; they land in Downloads › MacDrop. [Details](#send-photos-to-your-mac)
 - 🔊 **Controls:** volume, mute, brightness, lock, sleep, display off, and launch or switch apps.
 - 📱 **iPhone and Android:** both pair with the same free Mac menu-bar app. Use several phones or several Macs.
 - 🔒 **Private by design:** local network only (Bonjour), pairing with a 6-digit code, end-to-end encryption (X25519 + ChaCha20-Poly1305). No account, no server, no analytics.
@@ -81,6 +82,16 @@ Lying in bed with a movie on your MacBook? Laptop plugged into the TV across the
 **Privacy.** Window uses the same pairing and end-to-end encryption as everything else in MacRemote. The video goes straight from the Mac to your phone over your local network. There's no cloud, and nothing is recorded or saved on either device. The Mac only captures the screen while Window (or the Trackpad tab's screen view) is open on a paired phone, and it stops a few seconds after you leave it, when the phone disconnects, or when the Mac goes to sleep (it resumes when the Mac wakes). While someone is viewing, the menu-bar icon turns into an **eye**, the menu shows which phone is watching and has a **Stop** button, and macOS shows its own screen-recording indicator.
 
 **Permission.** Window needs the macOS **Screen & System Audio Recording** permission for MacRemote Host. It's separate from Accessibility, only Window uses it, and the Mac asks for it the first time you open Window. See [A5](#a5-optional-allow-screen-recording-for-window). Window also needs MacRemote Host 0.5.0 or newer on the Mac.
+
+## Send photos to your Mac
+Send photos, videos and any other files (PDFs, documents, zips, audio, APKs) from your Android phone to the paired Mac, like AirDrop but over MacRemote's encrypted connection.
+
+- **From any app:** tap **Share**, then **MacRemote** (Photos, Gallery, Files and most other apps). If the phone isn't connected, MacRemote connects to your last Mac and sends as soon as it's ready.
+- **From MacRemote:** open **Controls** › **Send to Mac** and pick **Photos & Videos** or **Files**.
+- **Where they go:** a single file is saved in **Downloads › MacDrop** on the Mac. Several files sent together go into their own folder inside MacDrop, named after the phone and the time (for example `Pixel 9 2026-12-29 at 17.05`).
+- **On the Mac:** a quiet notification says what arrived ("Received 12 photos from Pixel 9"); click it to show the files in Finder. The menu bar menu lists **Recent Files**, and **Settings… › General › Receive Files from Phones** turns receiving off.
+- **Limits:** up to 100 files at a time and 500 MB per file. File names are cleaned up (no folders, hidden names or odd characters), nothing is ever overwritten (a second `photo.jpg` becomes `photo (2).jpg`), and every file is checked with SHA-256 before it appears. Received files are marked as downloaded, so macOS checks any app or script before it opens.
+- **Needs** MacRemote Host 0.6.0 or newer. With an older Mac app, the phone says "Update MacRemote Host on your Mac to receive files" and everything else keeps working. The first time a file arrives, macOS may ask whether MacRemote Host can access your Downloads folder: click **OK**. The iPhone app can't send files yet.
 
 ## How it compares
 Prices are at the time of writing and may change.
@@ -320,12 +331,14 @@ Bug reports, ideas and pull requests are welcome. Start with [CONTRIBUTING.md](C
 - **Sessions:** mutual HMAC challenge-response on the 32-byte pairing key, then HKDF per-direction keys with ChaCha20-Poly1305 and implicit counters. Replayed, reordered or tampered frames close the session.
 - **Storage:** keys stay in the Keychain on each device (`ThisDeviceOnly`, not synced).
 - **Window:** screen video travels as binary frames inside the same authenticated, encrypted session as every other command. The host only captures while a paired phone has Window open, stops when it closes or disconnects, never writes frames to disk, and shows who is viewing in the menu bar with a **Stop** button.
+- **Send to Mac:** files travel as chunks inside the same encrypted session, only from paired phones. The host never uses a path from the phone: it sanitizes the name, writes to a private temporary file, checks the size and SHA-256, then moves it into Downloads › MacDrop without overwriting anything. Partial files are deleted on cancel, failure or disconnect. Files over 500 MB, batches over 100 files and more data than offered are refused.
 - **What the host accepts:** it validates every command, checks key codes against an allowlist, and launches only apps on an allowlist. It never runs shell commands from the phone. Command IDs are de-duplicated.
 
 ## Known limitations
 - Now-playing info and seeking work with **Music**, **Spotify**, and YouTube in **Safari** or **Chrome**. Browser playback metadata requires Automation access and JavaScript from Apple Events enabled. Play/pause/next use system media keys, so they work with any player.
 - Brightness uses the hardware brightness keys. It's best-effort and usually doesn't work on external displays.
 - **Window** works on your local network only, needs the Screen & System Audio Recording permission, and has no audio. Smoothness and latency depend on your Wi-Fi. Frame rate is up to 30 fps (lower when zoomed in or on a slow network), and on displays wider than 4096 pixels the zoomed-in detail is capped at 4096 pixels. It aims for readable text, not colour accuracy or HDR. macOS may ask you from time to time to re-confirm the screen recording permission.
+- **Send to Mac** is Android to Mac only for now. Keep MacRemote open while it sends: Android may pause the app in the background, and an unfinished file then starts again when you reopen it.
 - **Not built yet:** Bluetooth LE fallback, and same-Apple-Account discovery through CloudKit. CloudKit needs a paid developer team. `AccountDeviceRegistry` is the seam for it.
 
 ## License

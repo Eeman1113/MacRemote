@@ -131,6 +131,8 @@ object WireCoding {
     // MARK: Session messages
 
     fun encodeMessage(message: WireMessage): ByteArray {
+        // Chunks are large and frequent: build them directly (base64 and an uppercase UUID never need escaping).
+        if (message is WireMessage.FileChunkMessage) return encodeFileChunk(message.chunk)
         val json = when (message) {
             is WireMessage.Command -> tagged("command", JSONObject().apply {
                 put("id", uuidString(message.envelope.id))
@@ -145,7 +147,15 @@ object WireCoding {
                 message.error?.let { put("error", JSONObject().put("code", it.code).put("message", it.message)) }
             })
             is WireMessage.Window -> tagged("window", encodeWindowClientMessage(message.message))
-            is WireMessage.State, is WireMessage.Apps, is WireMessage.ArtworkMessage, is WireMessage.WindowEvent ->
+            is WireMessage.FileOfferMessage -> tagged("fileOffer", encodeFileOffer(message.offer))
+            is WireMessage.FileEndMessage -> tagged("fileEnd", JSONObject().apply {
+                put("id", uuidString(message.end.id))
+                put("sha256", b64(message.end.sha256))
+            })
+            is WireMessage.FileCancelMessage -> tagged("fileCancel", JSONObject().put("id", uuidString(message.id)))
+            is WireMessage.FileChunkMessage -> error("handled above")
+            is WireMessage.State, is WireMessage.Apps, is WireMessage.ArtworkMessage, is WireMessage.WindowEvent,
+            is WireMessage.FileEventMessage ->
                 throw IllegalArgumentException("The phone never sends ${message::class.simpleName}")
         }
         return json.toString().toByteArray(Charsets.UTF_8)
@@ -175,6 +185,8 @@ object WireCoding {
             "pong" -> WireMessage.Pong(json.getLong("body"))
             "goodbye" -> WireMessage.Goodbye(json.getString("body"))
             "windowEvent" -> WireMessage.WindowEvent(decodeWindowHostEvent(json.getJSONObject("body")))
+            "fileEvent" -> WireMessage.FileEventMessage(decodeFileEvent(json.getJSONObject("body")))
+            "fileOffer", "fileChunk", "fileEnd", "fileCancel" -> throw DecodingException("The Mac never sends $type")
             "command" -> throw DecodingException("The Mac never sends commands")
             "window" -> throw DecodingException("The Mac never sends window control messages")
             else -> throw DecodingException("Unknown message $type")
@@ -357,4 +369,39 @@ object WireCoding {
         }
         else -> throw DecodingException("Unknown window event $type")
     }
+
+    // MARK: Send to Mac
+
+    fun encodeFileOffer(offer: FileOffer): JSONObject = JSONObject().apply {
+        put("id", uuidString(offer.id))
+        put("name", offer.name)
+        put("size", offer.size)
+        offer.mimeType?.let { put("mimeType", it) }
+        offer.batchId?.let { put("batchID", uuidString(it)) }
+        offer.batchIndex?.let { put("batchIndex", it) }
+        offer.batchCount?.let { put("batchCount", it) }
+    }
+
+    fun encodeFileChunk(chunk: FileChunk): ByteArray =
+        """{"type":"fileChunk","body":{"id":"${uuidString(chunk.id)}","index":${chunk.index},"data":"${b64(chunk.data)}"}}"""
+            .toByteArray(Charsets.UTF_8)
+
+    fun encodeFileEvent(event: FileEvent): JSONObject = JSONObject().apply {
+        put("id", uuidString(event.id))
+        put("state", event.state.wire)
+        put("bytesReceived", event.bytesReceived)
+        put("chunksReceived", event.chunksReceived)
+        event.savedName?.let { put("savedName", it) }
+        event.message?.let { put("message", it) }
+    }
+
+    fun decodeFileEvent(json: JSONObject): FileEvent = FileEvent(
+        id = uuid(json.getString("id")),
+        // A state this build doesn't know is treated as a failure rather than dropping the session.
+        state = FileEventState.fromWire(json.getString("state")) ?: FileEventState.FAILED,
+        bytesReceived = json.optLong("bytesReceived", 0),
+        chunksReceived = json.optInt("chunksReceived", 0),
+        savedName = json.optStringOrNull("savedName"),
+        message = json.optStringOrNull("message"),
+    )
 }

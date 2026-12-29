@@ -26,6 +26,12 @@ private struct GeneralSettings: View {
                 Toggle("Open at Login", isOn: Binding(get: { host.launchAtLogin }, set: { host.launchAtLogin = $0 }))
                 Toggle("Allow New Phones to Pair", isOn: $host.allowPairing)
                 VStack(alignment: .leading, spacing: 4) {
+                    Toggle("Receive Files from Phones", isOn: $host.receiveFiles)
+                    Text("Photos, videos and files you send from a paired phone are saved in Downloads › MacDrop.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                VStack(alignment: .leading, spacing: 4) {
                     Picker("Connection", selection: $host.connectionMode) {
                         ForEach(ConnectionMode.allCases) { mode in
                             Text(mode.title).tag(mode)

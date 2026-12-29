@@ -10,6 +10,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Preview
 - `v0.4.0-tailscale` pre-release (2026-12-21) from the `tailscale` branch: control your Mac from anywhere over Tailscale. The Mac listens on fixed port 52555 and shows a **Connect from Anywhere** menu section; the phones gain **Macs › Add Mac by Address**. Still end-to-end encrypted and paired. Not yet merged into `main`.
 
+## [0.6.0] - 2026-12-29 (`macdrop` branch pre-release)
+
+### Added
+- **Send to Mac (Android):** send photos, videos and any files to the paired Mac. Use **Share › MacRemote** from any app, or **Controls › Send to Mac** (**Photos & Videos** or **Files**). Up to 100 files at a time and 500 MB each, with per-file and overall progress ("23 of 100") and Cancel. If the phone isn't connected, it connects to the last Mac and sends when ready.
+- **Mac:** received files are saved in **Downloads › MacDrop**; files sent together get their own folder (for example `Pixel 9 2026-12-29 at 17.05`). A silent notification ("Received 12 photos from Pixel 9") shows them in Finder, the menu lists **Recent Files**, and **Settings… › General › Receive Files from Phones** (on by default) turns it off.
+- Protocol: new `files` host feature and `fileOffer`, `fileChunk`, `fileEnd`, `fileCancel` and `fileEvent` messages (256 KB chunks, at most 4 unacknowledged per file, SHA-256 verified). Phones only send them to hosts that list `files`, so older Macs and phones keep working without re-pairing.
+
+### Security
+- Received file names are sanitized (no paths, `..`, hidden names, control or direction characters), never overwrite existing files, are verified by size and SHA-256 before an atomic move into place, and are quarantined like downloads. Partial files are deleted on cancel, failure and disconnect.
+
 ## [0.5.1] - 2026-12-28
 
 ### Changed

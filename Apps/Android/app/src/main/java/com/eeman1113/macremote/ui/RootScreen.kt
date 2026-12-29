@@ -121,6 +121,17 @@ fun RootScreen() {
     /** The Trackpad tab shows the live screen when you come to it from Window. */
     var trackpadShowsScreen by rememberSaveable { mutableStateOf(false) }
     var windowFullScreen by remember { mutableStateOf(false) }
+    /** Send to Mac: the transfer sheet opens whenever files are queued (shared, or picked on Controls). */
+    val transfers = rememberFileTransfers()
+    var showsTransfers by rememberSaveable { mutableStateOf(false) }
+    var presentedTransfers by rememberSaveable { mutableStateOf(0) }
+    LaunchedEffect(transfers.presentRequest) {
+        if (transfers.presentRequest > presentedTransfers) {
+            presentedTransfers = transfers.presentRequest
+            showsMacs = false
+            showsTransfers = true
+        }
+    }
 
     // Close the picker once a Mac connects from it.
     LaunchedEffect(state.connectedHostId) {
@@ -179,6 +190,17 @@ fun RootScreen() {
                 }
 
                 NoticeOverlay(state.notice)
+
+                if (!showsTransfers && transfers.isActive && !fullScreen) {
+                    TransferPill(
+                        transfers,
+                        onClick = { showsTransfers = true },
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(innerPadding)
+                            .padding(bottom = 12.dp),
+                    )
+                }
             }
         }
     }
@@ -190,6 +212,19 @@ fun RootScreen() {
             containerColor = MaterialTheme.colorScheme.surfaceContainer,
         ) {
             MacsScreen(PaddingValues(0.dp))
+        }
+    }
+
+    if (showsTransfers && !showsMacs) {
+        ModalBottomSheet(
+            onDismissRequest = { showsTransfers = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        ) {
+            TransferSheet(onDone = {
+                showsTransfers = false
+                if (!transfers.isActive) client.files.clearFinished()
+            })
         }
     }
     }

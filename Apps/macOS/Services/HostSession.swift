@@ -18,12 +18,16 @@ final class HostSession: Identifiable {
         var established: (HostSession) -> Void
         var command: (HostSession, CommandEnvelope) -> CommandResponse?
         var windowStateChanged: (HostSession) -> Void
+        /// Builds this phone's file receiver (Send to Mac) on its first file message.
+        var makeFileReceiver: (HostSession) -> FileReceiver
         var closed: (HostSession) -> Void
     }
 
     private let hooks: Hooks
     /// This phone's Window stream. Created on first use; torn down with the session.
     private(set) var window: WindowStreamCoordinator?
+    /// Files this phone is sending. Created on first use; partial files are deleted with the session.
+    private(set) var files: FileReceiver?
     private var timeout: Task<Void, Never>?
     private var lastActivity = Date()
 
@@ -46,6 +50,7 @@ final class HostSession: Identifiable {
             timeout?.cancel()
             // Never leave the screen being captured for a phone that's gone.
             window?.serially { await $0.stop(reason: .requested, notify: false) }
+            files?.cancelAll()
             hooks.closed(self)
         }
         connection.start()
@@ -123,9 +128,18 @@ final class HostSession: Identifiable {
             close()
         case .window(let message):
             windowCoordinator().handle(message)
-        case .response, .state, .apps, .artwork, .pong, .windowEvent:
+        case .fileOffer, .fileChunk, .fileEnd, .fileCancel:
+            fileReceiver().handle(message)
+        case .response, .state, .apps, .artwork, .pong, .windowEvent, .fileEvent:
             break
         }
+    }
+
+    private func fileReceiver() -> FileReceiver {
+        if let files { return files }
+        let receiver = hooks.makeFileReceiver(self)
+        files = receiver
+        return receiver
     }
 
     private func windowCoordinator() -> WindowStreamCoordinator {

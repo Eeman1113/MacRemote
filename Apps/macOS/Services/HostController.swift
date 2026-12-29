@@ -3,6 +3,7 @@ import MacRemoteKit
 import Network
 import os
 import ServiceManagement
+import UserNotifications
 
 /// The Mac host: advertises over Bonjour, accepts paired phones, routes commands and publishes state.
 @MainActor
@@ -30,6 +31,14 @@ final class HostController {
     var allowPairing: Bool {
         didSet { UserDefaults.standard.set(allowPairing, forKey: "allowPairing") }
     }
+
+    /// Send to Mac: accept photos and files from paired phones (saved in ~/Downloads/MacDrop).
+    var receiveFiles: Bool {
+        didSet { UserDefaults.standard.set(receiveFiles, forKey: "receiveFiles") }
+    }
+
+    /// Files and batches received since launch, newest first (the menu's Recent Files).
+    private(set) var recentFiles: [ReceivedItem] = []
 
     /// How phones may reach this Mac. Automatic (default) also advertises on direct Wi-Fi so a phone that
     /// can't find the Mac on the shared network can fall back; the phone decides when to use it.
@@ -72,6 +81,8 @@ final class HostController {
     private static let log = Logger(subsystem: "com.eeman1113.macremote.host", category: "Host")
     private static let maxSessions = 4
     @ObservationIgnored private var windowObservers: [NSObjectProtocol] = []
+    @ObservationIgnored private let notifier = ReceivedFileNotifier()
+    private static let maxRecentFiles = 5
 
     init() {
         let defaults = UserDefaults.standard
@@ -83,6 +94,7 @@ final class HostController {
         }
         hostName = Host.current().localizedName ?? "Mac"
         allowPairing = defaults.object(forKey: "allowPairing") as? Bool ?? true
+        receiveFiles = defaults.object(forKey: "receiveFiles") as? Bool ?? true
         connectionMode = ConnectionMode.stored(in: defaults)
         trustedDevices = trustStore.all()
 
@@ -164,6 +176,7 @@ final class HostController {
             established: { [weak self] session in self?.established(session) },
             command: { [weak self] _, envelope in self?.handle(envelope) },
             windowStateChanged: { [weak self] _ in self?.refreshViewers() },
+            makeFileReceiver: { [weak self] session in self?.makeFileReceiver(for: session) ?? FileReceiver.disabled(session) },
             closed: { [weak self] session in self?.closed(session) }
         ))
         sessions.append(session)
@@ -227,6 +240,42 @@ final class HostController {
 
     func requestScreenRecording() {
         ScreenCapturePermission.request()
+    }
+
+    // MARK: Send to Mac
+
+    /// ~/Downloads/MacDrop. The host isn't sandboxed, so this is the user's real Downloads folder.
+    static var macDropFolder: URL {
+        let downloads = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
+            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads", isDirectory: true)
+        return downloads.appendingPathComponent("MacDrop", isDirectory: true)
+    }
+
+    private func makeFileReceiver(for session: HostSession) -> FileReceiver {
+        let receiver = FileReceiver(peerName: session.peer?.name ?? "Phone", root: Self.macDropFolder) { [weak session] message in
+            session?.send(message)
+        }
+        receiver.isEnabled = { [weak self] in self?.receiveFiles ?? false }
+        receiver.onReceived = { [weak self] item in self?.received(item) }
+        return receiver
+    }
+
+    private func received(_ item: ReceivedItem) {
+        Self.log.info("\(item.title, privacy: .public)")
+        recentFiles.insert(item, at: 0)
+        if recentFiles.count > Self.maxRecentFiles { recentFiles.removeLast(recentFiles.count - Self.maxRecentFiles) }
+        notifier.post(item)
+    }
+
+    /// Shows a received file selected in Finder, or opens a batch folder.
+    func reveal(_ item: ReceivedItem) {
+        ReceivedFileNotifier.reveal(item.url, isFolder: item.isFolder)
+    }
+
+    func openMacDropFolder() {
+        let folder = Self.macDropFolder
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        NSWorkspace.shared.open(folder)
     }
 
     // MARK: Window
@@ -297,7 +346,7 @@ final class HostController {
         return HostState(hostName: hostName, volume: audio.volume, isMuted: audio.isMuted, nowPlaying: nowPlaying.nowPlaying,
                          frontmostBundleID: NSWorkspace.shared.frontmostApplication?.bundleIdentifier,
                          permissions: HostPermissions(canPostEvents: canPostEvents, canCaptureScreen: canCaptureScreen),
-                         playerHint: nowPlaying.hint, features: [HostFeature.window])
+                         playerHint: nowPlaying.hint, features: [HostFeature.window, HostFeature.files])
     }
 
     private var lastArtworkID: String?
@@ -335,5 +384,67 @@ final class HostController {
             let catalog = apps.catalog()
             for session in connectedSessions { session.send(.apps(catalog)) }
         }
+    }
+}
+
+extension FileReceiver {
+    /// A receiver that refuses everything (only used if the controller is already gone).
+    static func disabled(_ session: HostSession) -> FileReceiver {
+        let receiver = FileReceiver(peerName: "Phone", root: HostController.macDropFolder) { [weak session] in session?.send($0) }
+        receiver.isEnabled = { false }
+        return receiver
+    }
+}
+
+/// "Received photo.jpg from Pixel 9" notifications. Asks for permission the first time a file arrives;
+/// clicking a notification shows the file in Finder (or opens the batch folder).
+final class ReceivedFileNotifier: NSObject, UNUserNotificationCenterDelegate {
+    private var didRequestAuthorization = false
+
+    override init() {
+        super.init()
+        UNUserNotificationCenter.current().delegate = self
+    }
+
+    func post(_ item: ReceivedItem) {
+        let center = UNUserNotificationCenter.current()
+        let content = UNMutableNotificationContent()
+        content.title = item.title
+        content.body = item.isFolder ? "Saved in Downloads › MacDrop › \(item.url.lastPathComponent). Click to open the folder."
+                                     : "Saved in Downloads › MacDrop. Click to show it in Finder."
+        // Silent on purpose: a banner only, no sound.
+        content.userInfo = ["path": item.url.path, "isFolder": item.isFolder]
+        let request = UNNotificationRequest(identifier: item.id.uuidString, content: content, trigger: nil)
+        let needsAuthorization = !didRequestAuthorization
+        didRequestAuthorization = true
+        Task {
+            if needsAuthorization { _ = try? await center.requestAuthorization(options: [.alert]) }
+            try? await center.add(request)
+        }
+    }
+
+    static func reveal(_ url: URL, isFolder: Bool) {
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            // Moved or deleted since: show MacDrop instead.
+            NSWorkspace.shared.open(HostController.macDropFolder)
+            return
+        }
+        if isFolder {
+            NSWorkspace.shared.open(url)
+        } else {
+            NSWorkspace.shared.activateFileViewerSelecting([url])
+        }
+    }
+
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                            willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        [.banner, .list]
+    }
+
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        let info = response.notification.request.content.userInfo
+        guard let path = info["path"] as? String else { return }
+        let isFolder = info["isFolder"] as? Bool ?? false
+        await MainActor.run { Self.reveal(URL(fileURLWithPath: path), isFolder: isFolder) }
     }
 }

@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">MacRemote</string>
+    <string name="share_to_mac">Send to Mac</string>
 </resources>

@@ -112,6 +112,8 @@ fun ControlsScreen(contentPadding: PaddingValues, onChooseMac: () -> Unit) {
             AppGrid()
         }
 
+        SendToMacCard()
+
         if (state.hostState?.canPostEvents == false) {
             PermissionHint()
         }

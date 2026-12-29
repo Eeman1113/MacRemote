@@ -60,6 +60,18 @@ struct MenuContentView: View {
                 }
             }
 
+            if !host.recentFiles.isEmpty {
+                section("Recent Files") {
+                    ForEach(host.recentFiles) { item in
+                        RecentFileRow(item: item) { host.reveal(item) }
+                    }
+                    Button("Open MacDrop Folder", systemImage: "folder") { host.openMacDropFolder() }
+                        .buttonStyle(.borderless)
+                        .font(.caption)
+                        .padding(.top, 2)
+                }
+            }
+
             Toggle(isOn: $host.allowPairing) {
                 Label("Allow New Phones to Pair", systemImage: "plus.circle")
             }
@@ -174,6 +186,48 @@ private struct DeviceRow<Actions: View>: View {
             .fixedSize()
         }
         .padding(.vertical, 2)
+    }
+}
+
+/// A file or batch received from a phone. Clicking shows it in Finder (a batch opens its folder).
+private struct RecentFileRow: View {
+    let item: ReceivedItem
+    let reveal: () -> Void
+
+    var body: some View {
+        Button(action: reveal) {
+            HStack(spacing: 10) {
+                Image(systemName: symbol)
+                    .font(.title3)
+                    .foregroundStyle(.blue)
+                    .frame(width: 24)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(item.subject)
+                        .font(.callout.weight(.medium))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Text("From \(item.peerName), \(item.receivedAt.formatted(.relative(presentation: .named)))")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Image(systemName: item.isFolder ? "folder" : "magnifyingglass")
+                    .foregroundStyle(.secondary)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .help(item.isFolder ? "Open the folder" : "Show in Finder")
+        .padding(.vertical, 2)
+    }
+
+    private var symbol: String {
+        if item.isFolder { return "square.stack" }
+        let mime = item.mimeTypes.first??.lowercased() ?? ""
+        if mime.hasPrefix("image/") { return "photo" }
+        if mime.hasPrefix("video/") { return "video" }
+        if mime.hasPrefix("audio/") { return "waveform" }
+        return "doc"
     }
 }
 

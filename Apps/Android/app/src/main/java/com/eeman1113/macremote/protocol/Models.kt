@@ -133,6 +133,13 @@ sealed class WireMessage {
     data class Window(val message: WindowClientMessage) : WireMessage()
     /** Window events, Mac to phone. */
     data class WindowEvent(val event: WindowHostEvent) : WireMessage()
+    /** Send to Mac, phone to Mac. Only sent to hosts that list `HostFeature.FILES`. */
+    data class FileOfferMessage(val offer: FileOffer) : WireMessage()
+    data class FileChunkMessage(val chunk: FileChunk) : WireMessage()
+    data class FileEndMessage(val end: FileEnd) : WireMessage()
+    data class FileCancelMessage(val id: UUID) : WireMessage()
+    /** Send to Mac, Mac to phone. */
+    data class FileEventMessage(val event: FileEvent) : WireMessage()
 }
 
 /** Plaintext messages before the encrypted channel exists. */

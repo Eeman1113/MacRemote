@@ -567,7 +567,8 @@ final class RemoteClient {
             userClosed = true
             closeConnection()
             phase = .failed(hostID: activeHostID, message: reason)
-        case .pong, .ping, .command, .window:
+        case .pong, .ping, .command, .window, .fileOffer, .fileChunk, .fileEnd, .fileCancel, .fileEvent:
+            // The iPhone app doesn't send files yet, so it never gets file events.
             break
         }
     }
