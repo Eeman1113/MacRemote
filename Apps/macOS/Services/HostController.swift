@@ -63,8 +63,9 @@ final class HostController {
     private let audio = MacAudioEngine()
     private let input = MacInputEngine()
     private let system = MacSystemEngine()
+    @ObservationIgnored private lazy var appActions = MacAppActionEngine(apps: apps)
     @ObservationIgnored private lazy var router = CommandRouter(media: MacMediaEngine(monitor: nowPlaying), audio: audio, input: input,
-                                            apps: apps, system: system)
+                                            apps: apps, system: system, appActions: appActions)
     private var listener: NWListener?
     private var lastBroadcastState: HostState?
     private var stateTask: Task<Void, Never>?
@@ -162,8 +163,9 @@ final class HostController {
             requestApproval: { [weak self] session, request in self?.requestApproval(session, request) },
             paired: { [weak self] peer in self?.trust(peer) },
             established: { [weak self] session in self?.established(session) },
-            command: { [weak self] _, envelope in self?.handle(envelope) },
+            command: { [weak self] session, envelope in self?.handle(envelope, from: session) },
             windowStateChanged: { [weak self] _ in self?.refreshViewers() },
+            appActions: { [weak self] session, request in self?.sendAppActions(for: request, to: session) },
             closed: { [weak self] session in self?.closed(session) }
         ))
         sessions.append(session)
@@ -275,13 +277,35 @@ final class HostController {
 
     // MARK: Commands and state
 
-    private func handle(_ envelope: CommandEnvelope) -> CommandResponse? {
+    private func handle(_ envelope: CommandEnvelope, from session: HostSession) -> CommandResponse? {
+        if envelope.command.isAsynchronous {
+            // App actions may wait on AppleScript: answer when done, without holding up other commands.
+            Task { [weak self, weak session] in
+                guard let self else { return }
+                let response = await router.handleAsync(envelope)
+                if let response { session?.send(.response(response)) }
+                // Show the effect (frontmost app, a quit app) without waiting for the next tick.
+                try? await Task.sleep(for: .milliseconds(400))
+                broadcastState()
+            }
+            return nil
+        }
         let response = router.handle(envelope)
         if case .setVolume = envelope.command { broadcastState() }
         if case .stepVolume = envelope.command { broadcastState() }
         if case .setMuted = envelope.command { broadcastState() }
         if case .toggleMute = envelope.command { broadcastState() }
         return response
+    }
+
+    // MARK: App actions
+
+    private func sendAppActions(for request: AppActionsRequest, to session: HostSession) {
+        Task { [weak self, weak session] in
+            guard let self else { return }
+            let menu = await appActions.actions(for: request)
+            session?.send(.appActions(menu))
+        }
     }
 
     private func tick() {
@@ -297,7 +321,7 @@ final class HostController {
         return HostState(hostName: hostName, volume: audio.volume, isMuted: audio.isMuted, nowPlaying: nowPlaying.nowPlaying,
                          frontmostBundleID: NSWorkspace.shared.frontmostApplication?.bundleIdentifier,
                          permissions: HostPermissions(canPostEvents: canPostEvents, canCaptureScreen: canCaptureScreen),
-                         playerHint: nowPlaying.hint, features: [HostFeature.window])
+                         playerHint: nowPlaying.hint, features: [HostFeature.window, HostFeature.appActions])
     }
 
     private var lastArtworkID: String?

@@ -11,6 +11,8 @@ package com.eeman1113.macremote.protocol
 /** Optional capabilities a host advertises in `HostState.features`. */
 object HostFeature {
     const val WINDOW = "window"
+    /** Long-press menus for apps (see `AppActionsProtocol.kt`). */
+    const val APP_ACTIONS = "appActions"
 }
 
 /** Window protocol version, independent of the handshake version. */

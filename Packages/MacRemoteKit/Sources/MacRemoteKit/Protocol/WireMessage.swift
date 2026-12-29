@@ -40,6 +40,10 @@ public enum WireMessage: Equatable, Sendable {
     case window(WindowClientMessage)
     /// Window events, Mac → phone. Only sent after the phone started a stream.
     case windowEvent(WindowHostEvent)
+    /// App actions, phone → Mac. Only sent to hosts that list `HostFeature.appActions`.
+    case appActionsRequest(AppActionsRequest)
+    /// App actions, Mac → phone. Only sent in reply to `appActionsRequest`.
+    case appActions(AppActions)
 }
 
 extension WireMessage: Codable {
@@ -58,6 +62,8 @@ extension WireMessage: Codable {
         case "goodbye": self = .goodbye(reason: try c.decode(String.self, forKey: .body))
         case "window": self = .window(try c.decode(WindowClientMessage.self, forKey: .body))
         case "windowEvent": self = .windowEvent(try c.decode(WindowHostEvent.self, forKey: .body))
+        case "appActionsRequest": self = .appActionsRequest(try c.decode(AppActionsRequest.self, forKey: .body))
+        case "appActions": self = .appActions(try c.decode(AppActions.self, forKey: .body))
         case let other:
             throw DecodingError.dataCorruptedError(forKey: .type, in: c, debugDescription: "Unknown message \(other)")
         }
@@ -76,6 +82,8 @@ extension WireMessage: Codable {
         case .goodbye(let v): try c.encode("goodbye", forKey: .type); try c.encode(v, forKey: .body)
         case .window(let v): try c.encode("window", forKey: .type); try c.encode(v, forKey: .body)
         case .windowEvent(let v): try c.encode("windowEvent", forKey: .type); try c.encode(v, forKey: .body)
+        case .appActionsRequest(let v): try c.encode("appActionsRequest", forKey: .type); try c.encode(v, forKey: .body)
+        case .appActions(let v): try c.encode("appActions", forKey: .type); try c.encode(v, forKey: .body)
         }
     }
 }

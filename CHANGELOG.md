@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Preview
 - `v0.4.0-tailscale` pre-release (2026-12-21) from the `tailscale` branch: control your Mac from anywhere over Tailscale. The Mac listens on fixed port 52555 and shows a **Connect from Anywhere** menu section; the phones gain **Macs › Add Mac by Address**. Still end-to-end encrypted and paired. Not yet merged into `main`.
 
+## [0.5.2] - 2026-12-29
+
+### Added
+- **App menus in Controls (iPhone and Android):** touch and hold an app in **Controls › Apps** for a menu from the Mac. Browsers (Chrome, Brave, Edge, Vivaldi, Chromium, Safari) list their open tabs by window, with the current tab checked; tap one to bring it to the front. Also **New Tab**, **New Window** and the browser's private window (Incognito, InPrivate or Private). Other apps get **Switch To**, **New Window**, **Hide** and **Quit** (confirmed on the phone, never a force quit); apps that aren't running get **Open**.
+- Protocol: new `appActions` host feature, `appActionsRequest` and `appActions` messages, and the `app.action` command (normal command response). Phones only use them with hosts that list `appActions`, so older Macs and phones keep working without re-pairing.
+
+### Security
+- Action IDs are opaque to the phone and parsed on the Mac into a fixed set of actions; the app must be running (or on the launch list for Open), tabs are looked up again, and scripts are built only from the Mac's own constants and validated numbers. Tab lists are capped at 50 and read off the main thread with a 2 second timeout.
+
 ## [0.5.1] - 2026-12-28
 
 ### Changed

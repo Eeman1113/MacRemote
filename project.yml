@@ -9,8 +9,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    MARKETING_VERSION: "0.5.1"
-    CURRENT_PROJECT_VERSION: "6"
+    MARKETING_VERSION: "0.5.2"
+    CURRENT_PROJECT_VERSION: "7"
     SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
     SWIFT_APPROACHABLE_CONCURRENCY: YES
     ENABLE_USER_SCRIPT_SANDBOXING: YES
@@ -71,7 +71,7 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: MacRemote Host
         INFOPLIST_KEY_LSUIElement: YES
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
-        INFOPLIST_KEY_NSAppleEventsUsageDescription: MacRemote Host reads the current track from Music and Spotify and controls playback when you ask from your iPhone.
+        INFOPLIST_KEY_NSAppleEventsUsageDescription: MacRemote Host reads the current track from Music and Spotify, controls playback, and lists and opens browser tabs when you ask from your phone.
         INFOPLIST_KEY_NSLocalNetworkUsageDescription: MacRemote Host lets your paired iPhone connect over the local network.
     info:
       path: Apps/macOS/Support/Info.plist

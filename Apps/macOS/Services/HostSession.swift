@@ -18,6 +18,8 @@ final class HostSession: Identifiable {
         var established: (HostSession) -> Void
         var command: (HostSession, CommandEnvelope) -> CommandResponse?
         var windowStateChanged: (HostSession) -> Void
+        /// A long-press menu request (app actions); the controller replies with `.appActions`.
+        var appActions: (HostSession, AppActionsRequest) -> Void
         var closed: (HostSession) -> Void
     }
 
@@ -123,7 +125,9 @@ final class HostSession: Identifiable {
             close()
         case .window(let message):
             windowCoordinator().handle(message)
-        case .response, .state, .apps, .artwork, .pong, .windowEvent:
+        case .appActionsRequest(let request):
+            hooks.appActions(self, request)
+        case .response, .state, .apps, .artwork, .pong, .windowEvent, .appActions:
             break
         }
     }

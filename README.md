@@ -45,7 +45,7 @@ Lying in bed with a movie on your MacBook? Laptop plugged into the TV across the
 - 🖐 **Trackpad with real MacBook gestures:** tap to click, two-finger right-click and scroll with momentum, pinch to zoom, swipe between pages, three-finger Mission Control, App Exposé and switching Spaces, Look Up, and drag. [All gestures](#trackpad-gestures)
 - 🎵 **Media remote with now playing:** title, artwork and a seek bar for **Spotify**, **Apple Music** and **YouTube** in Safari or Chrome. Play/pause/next work with any app.
 - ⌨️ **Keyboard:** type straight into the Mac's focused app, with ⌘ ⌥ ⌃ ⇧, arrows and one-tap shortcuts (copy, paste, undo, Spotlight, switch app). A preview with a blinking cursor shows what you've typed; **Clear** empties it (only on the phone).
-- 🔊 **Controls:** volume, mute, brightness, lock, sleep, display off, and launch or switch apps.
+- 🔊 **Controls:** volume, mute, brightness, lock, sleep, display off, and launch or switch apps. Touch and hold an app for more: pick a Chrome or Safari tab, open a new tab, window or incognito window, hide or quit. [Details](#app-menus-in-controls)
 - 📱 **iPhone and Android:** both pair with the same free Mac menu-bar app. Use several phones or several Macs.
 - 🔒 **Private by design:** local network only (Bonjour), pairing with a 6-digit code, end-to-end encryption (X25519 + ChaCha20-Poly1305). No account, no server, no analytics.
 - 📶 **Keeps AirDrop working:** the **Connection** setting (iPhone and Mac) uses your Wi-Fi network first and only falls back to a direct Wi-Fi link when it has to. [Details](#connection-setting-and-airdrop)
@@ -81,6 +81,17 @@ Lying in bed with a movie on your MacBook? Laptop plugged into the TV across the
 **Privacy.** Window uses the same pairing and end-to-end encryption as everything else in MacRemote. The video goes straight from the Mac to your phone over your local network. There's no cloud, and nothing is recorded or saved on either device. The Mac only captures the screen while Window (or the Trackpad tab's screen view) is open on a paired phone, and it stops a few seconds after you leave it, when the phone disconnects, or when the Mac goes to sleep (it resumes when the Mac wakes). While someone is viewing, the menu-bar icon turns into an **eye**, the menu shows which phone is watching and has a **Stop** button, and macOS shows its own screen-recording indicator.
 
 **Permission.** Window needs the macOS **Screen & System Audio Recording** permission for MacRemote Host. It's separate from Accessibility, only Window uses it, and the Mac asks for it the first time you open Window. See [A5](#a5-optional-allow-screen-recording-for-window). Window also needs MacRemote Host 0.5.0 or newer on the Mac.
+
+## App menus in Controls
+In **Controls › Apps**, tap an app to open or switch to it. **Touch and hold** it for a menu the Mac builds for that app:
+
+- **Chrome, Brave, Edge, Vivaldi, Chromium and Safari:** your open tabs, grouped by window, with the current one checked (up to 50). Tap a tab to bring its window to the front and select it. Below the tabs: **New Tab**, **New Window** and the browser's own private window (**New Incognito Window** in Chrome, **New InPrivate Window** in Edge, **New Private Window** in Safari, Brave and Vivaldi). Arc gets New Tab, New Window and New Private Window.
+- **Any other running app:** **Switch To**, **New Window**, **Hide** and **Quit**. Quit asks you to confirm on the phone, and it's a normal quit, so the app can still ask about unsaved work. Nothing is ever force-quit.
+- **Apps that aren't running** (on your launch list): **Open**.
+
+Listing tabs uses the same **Automation** permission as YouTube now playing. The first time, macOS asks whether MacRemote Host may control the browser: click **OK**. If you said no, the menu says so and still offers everything except the tabs; turn it back on in System Settings › Privacy & Security › Automation › MacRemote Host. Safari's private window and Arc's actions press the app's keyboard shortcut, which needs **Accessibility**, like the keyboard.
+
+Needs MacRemote Host 0.5.2 or newer. With an older Mac app, touch and hold does nothing new and tapping works as before. The phone only ever sends the app and the ID of a menu entry the Mac gave it; the Mac checks both again and never runs anything the phone sends as a script.
 
 ## How it compares
 Prices are at the time of writing and may change.
