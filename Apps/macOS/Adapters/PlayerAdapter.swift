@@ -103,12 +103,27 @@ nonisolated struct ScriptablePlayerAdapter: Sendable {
             return (data?.count ?? 0) > 16 ? data : nil
         case .spotify:
             guard let url = snapshot.artworkURL, url.scheme == "https" else { return nil }
-            return try? await URLSession.shared.data(from: url).0
+            return await Self.download(url)
         case .safari, .chrome:
             // `artworkURL(_:videoID:)` already limited this to YouTube's image hosts.
             guard let url = snapshot.artworkURL, url.scheme == "https" else { return nil }
-            return try? await URLSession.shared.data(from: url).0
+            return await Self.download(url)
         }
+    }
+
+    private static let imageSession: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = 10
+        config.timeoutIntervalForResource = 20
+        return URLSession(configuration: config)
+    }()
+
+    /// Image bytes, or nil unless the server answered 200 with an image.
+    private static func download(_ url: URL) async -> Data? {
+        guard let (data, response) = try? await imageSession.data(from: url),
+              let http = response as? HTTPURLResponse, http.statusCode == 200,
+              (http.mimeType ?? "").hasPrefix("image/"), data.count > 16 else { return nil }
+        return data
     }
 
     func playPause() async throws {

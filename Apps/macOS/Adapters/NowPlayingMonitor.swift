@@ -31,8 +31,11 @@ final class NowPlayingMonitor {
     private var lastPlaying: [String: Date] = [:]
     private var snapshots: [String: PlayerSnapshot] = [:]
     private var activeBundleID: String?
-    /// Last track we tried to fetch artwork for, so tracks without artwork aren't re-fetched every poll.
+    /// Track whose artwork lookup is finished (found, or definitely none), so it isn't re-fetched every poll.
     private var artworkAttemptID: String?
+    /// Failed or cancelled downloads for the current track; retried a few times before giving up.
+    private var artworkFailures: (id: String, count: Int, last: Date)?
+    private static let artworkRetries = 4
     private var pollTask: Task<Void, Never>?
     private var isPolling = false
     private static let log = Logger(subsystem: "com.eeman1113.macremote.host", category: "NowPlaying")
@@ -55,6 +58,9 @@ final class NowPlayingMonitor {
     func stop() {
         pollTask?.cancel()
         pollTask = nil
+        // Stopping can cancel an artwork download mid-flight; look it up again on the next start.
+        if artwork?.id != artworkAttemptID { artworkAttemptID = nil }
+        artworkFailures = nil
     }
 
     /// Re-poll soon after a command so the phone sees the result quickly.
@@ -120,12 +126,21 @@ final class NowPlayingMonitor {
                               artworkID: artwork?.id == artworkID ? artworkID : nil)
         update(nowPlaying: next)
 
-        if artworkAttemptID != artworkID {
-            artworkAttemptID = artworkID
+        if artworkAttemptID != artworkID, shouldTryArtwork(artworkID) {
+            if artwork?.id != artworkID { artwork = nil }
             if let data = await chosen.artworkData(for: snapshot), let jpeg = ImageResizer.jpeg(from: data, maxPixels: 600) {
                 artwork = Artwork(id: artworkID, jpeg: jpeg)
+                artworkAttemptID = artworkID
+                artworkFailures = nil
+            } else if Task.isCancelled {
+                // Cancelled (the phone disconnected): not a real failure, try again next time.
+                return
             } else {
-                artwork = nil
+                // A network hiccup or a track with no artwork: retry a few times, then stop asking.
+                let count = (artworkFailures?.id == artworkID ? artworkFailures!.count : 0) + 1
+                artworkFailures = (artworkID, count, Date())
+                if count >= Self.artworkRetries { artworkAttemptID = artworkID }
+                Self.log.info("No artwork yet for \(chosen.appName, privacy: .public) (try \(count))")
             }
             if var current = nowPlaying, current.bundleID == chosen.bundleID {
                 current.artworkID = artwork?.id
@@ -133,6 +148,12 @@ final class NowPlayingMonitor {
                 onChange?()
             }
         }
+    }
+
+    /// Retries a failed artwork download after a short pause instead of on every one-second poll.
+    private func shouldTryArtwork(_ id: String) -> Bool {
+        guard let failures = artworkFailures, failures.id == id else { return true }
+        return Date().timeIntervalSince(failures.last) >= Double(failures.count) * 2
     }
 
     private func update(nowPlaying next: NowPlaying?) {
